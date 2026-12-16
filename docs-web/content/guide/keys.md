@@ -23,6 +23,11 @@ event.shift?
 event.meta?
 ```
 
+Without enhanced keyboard mode, terminals send Alt+key as ESC followed by the
+key's own byte. Termisu reports that as the same key with `Alt` added, including
+control keys: `\e\x7f` is Backspace with Alt, `\e\x01` is `lower_a` with Ctrl
+and Alt, and `\e\x00` is Space with Ctrl and Alt.
+
 ## Common Helpers
 
 ```crystal
