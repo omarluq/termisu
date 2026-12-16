@@ -783,6 +783,52 @@ describe Termisu::Input::Parser do
           event.alt?.should be_true
         end
       end
+
+      it "parses Alt+Backspace (\\e\\x7f)" do
+        event = parse_sequence(Bytes[0x1B, 0x7F])
+        event.should be_a(Termisu::Event::Key)
+        if event.is_a?(Termisu::Event::Key)
+          event.key.should eq(Termisu::Input::Key::Backspace)
+          event.modifiers.should eq(Termisu::Input::Modifier::Alt)
+        end
+      end
+
+      it "parses Alt+Backspace sent as BS (\\e\\x08)" do
+        event = parse_sequence(Bytes[0x1B, 0x08])
+        event.should be_a(Termisu::Event::Key)
+        if event.is_a?(Termisu::Event::Key)
+          event.key.should eq(Termisu::Input::Key::Backspace)
+          event.modifiers.should eq(Termisu::Input::Modifier::Alt)
+        end
+      end
+
+      it "parses Ctrl+Alt+a (\\e\\x01)" do
+        event = parse_sequence(Bytes[0x1B, 0x01])
+        event.should be_a(Termisu::Event::Key)
+        if event.is_a?(Termisu::Event::Key)
+          event.key.should eq(Termisu::Input::Key::LowerA)
+          event.modifiers.should eq(Termisu::Input::Modifier::Ctrl | Termisu::Input::Modifier::Alt)
+        end
+      end
+
+      it "parses Ctrl+Alt+Space (\\e\\x00)" do
+        event = parse_sequence(Bytes[0x1B, 0x00])
+        event.should be_a(Termisu::Event::Key)
+        if event.is_a?(Termisu::Event::Key)
+          event.key.should eq(Termisu::Input::Key::Space)
+          event.modifiers.should eq(Termisu::Input::Modifier::Ctrl | Termisu::Input::Modifier::Alt)
+        end
+      end
+
+      it "keeps the line-ending char on Alt+Enter (\\e\\r)" do
+        event = parse_sequence(Bytes[0x1B, 0x0D])
+        event.should be_a(Termisu::Event::Key)
+        if event.is_a?(Termisu::Event::Key)
+          event.key.should eq(Termisu::Input::Key::Enter)
+          event.modifiers.should eq(Termisu::Input::Modifier::Alt)
+          event.char.should eq('\r')
+        end
+      end
     end
 
     context "SGR mouse protocol" do
