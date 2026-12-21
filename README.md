@@ -636,10 +636,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
 
 ## Contributors
 
-- [omarluq](https://github.com/omarluq) - creator and maintainer
-- [hahwul](https://github.com/hahwul)
-- [wuestenfee](https://github.com/wuestenfee)
-- [hanming5](https://github.com/hanming5)
+[![Termisu contributors and what they contributed](CONTRIBUTOR_MURAL.svg)](https://github.com/omarluq/termisu/graphs/contributors)
 
 ## License
 

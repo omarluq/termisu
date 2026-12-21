@@ -1,0 +1,20 @@
+style: grid
+contributors:
+  include_bots: false
+  include_anonymous: false
+  role: Code
+users:
+  - login: omarluq
+    role: Creator, Maintainer
+  - login: hanming5
+    role: Code, Docs
+exclude:
+  - Copilot
+grid:
+  columns: auto
+  max_columns: 10
+  avatar_size: 96
+  shape: circle
+  margin: 16
+  show_names: true
+  truncate: 0
