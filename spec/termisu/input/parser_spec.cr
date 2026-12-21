@@ -293,6 +293,26 @@ describe Termisu::Input::Parser do
         end
       end
 
+      # 0x1C-0x1F are the C0 codes of \ ] ^ _ (byte + 0x40), which is what
+      # terminals send for Ctrl+\, Ctrl+], Ctrl+^ and Ctrl+_ (xterm also for
+      # Ctrl+4 to Ctrl+7, and Ctrl+/ for Ctrl+_).
+      {
+        0x1C_u8 => Termisu::Input::Key::Backslash,
+        0x1D_u8 => Termisu::Input::Key::RightBracket,
+        0x1E_u8 => Termisu::Input::Key::Caret,
+        0x1F_u8 => Termisu::Input::Key::Underscore,
+      }.each do |byte, key|
+        it "parses Ctrl+#{key.to_char} (0x#{byte.to_s(16).upcase})" do
+          event = parse_sequence(Bytes[byte])
+          event.should be_a(Termisu::Event::Key)
+          if event.is_a?(Termisu::Event::Key)
+            event.key.should eq(key)
+            event.modifiers.should eq(Termisu::Input::Modifier::Ctrl)
+            event.char.should eq(key.to_char)
+          end
+        end
+      end
+
       it "parses Backspace (0x7F)" do
         event = parse_sequence(Bytes[0x7F])
         event.should be_a(Termisu::Event::Key)
@@ -816,6 +836,15 @@ describe Termisu::Input::Parser do
         event.should be_a(Termisu::Event::Key)
         if event.is_a?(Termisu::Event::Key)
           event.key.should eq(Termisu::Input::Key::Space)
+          event.modifiers.should eq(Termisu::Input::Modifier::Ctrl | Termisu::Input::Modifier::Alt)
+        end
+      end
+
+      it "parses Ctrl+Alt+\\ (\\e\\x1c)" do
+        event = parse_sequence(Bytes[0x1B, 0x1C])
+        event.should be_a(Termisu::Event::Key)
+        if event.is_a?(Termisu::Event::Key)
+          event.key.should eq(Termisu::Input::Key::Backslash)
           event.modifiers.should eq(Termisu::Input::Modifier::Ctrl | Termisu::Input::Modifier::Alt)
         end
       end
