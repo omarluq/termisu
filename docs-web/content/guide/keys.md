@@ -28,6 +28,11 @@ key's own byte. Termisu reports that as the same key with `Alt` added, including
 control keys: `\e\x7f` is Backspace with Alt, `\e\x01` is `lower_a` with Ctrl
 and Alt, and `\e\x00` is Space with Ctrl and Alt.
 
+The control bytes `0x1C` to `0x1F` are reported as `backslash`, `right_bracket`,
+`caret` and `underscore` with Ctrl (`Ctrl+\`, `Ctrl+]`, `Ctrl+^`, `Ctrl+_`).
+Many terminals send the same bytes for Ctrl+4 to Ctrl+7 and Ctrl+/, so legacy
+input cannot tell those apart.
+
 ## Common Helpers
 
 ```crystal

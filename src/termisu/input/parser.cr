@@ -302,15 +302,15 @@ class Termisu::Input::Parser
     case byte
     when 0x1B # ESC - could be escape key or start of sequence
       @in_paste ? parse_paste_escape : parse_escape_sequence
-    when 0x00..0x1A, 0x7F
+    when 0x00..0x1A, 0x1C..0x1F, 0x7F
       control_key_event(byte)
     else
       parse_printable(byte, dup)
     end
   end
 
-  # Maps a C0 control byte (0x00-0x1A) or DEL to its key event, adding
-  # *modifiers*. Shared by the bare byte and the Alt-prefixed form (ESC
+  # Maps a C0 control byte (0x00-0x1A, 0x1C-0x1F) or DEL to its key event,
+  # adding *modifiers*. Shared by the bare byte and the Alt-prefixed form (ESC
   # followed by the same byte), which is how terminals send Alt+Backspace
   # (\e\x7f) and Ctrl+Alt+letter (\e\x01 for Ctrl+Alt+A).
   private def control_key_event(byte : UInt8, modifiers : Modifier = Modifier::None) : Event::Key
@@ -325,6 +325,14 @@ class Termisu::Input::Parser
       Event::Key.new(Key::Enter, modifiers, char: '\n')
     when 0x0D # Carriage return (Ctrl+M) - treat as Enter
       Event::Key.new(Key::Enter, modifiers, char: '\r')
+    when 0x1C..0x1F # Ctrl+\ ] ^ _ (each is its char's C0 code, char - 0x40)
+      key = case byte
+            when 0x1C then Key::Backslash
+            when 0x1D then Key::RightBracket
+            when 0x1E then Key::Caret
+            else           Key::Underscore
+            end
+      Event::Key.new(key, modifiers | Modifier::Ctrl)
     else # Ctrl+A through Ctrl+Z (excluding special cases above)
       key = Key.from_char(('a'.ord + byte - 1).chr)
       Event::Key.new(key, modifiers | Modifier::Ctrl)
@@ -460,7 +468,7 @@ class Termisu::Input::Parser
     when 'O'.ord.to_u8 # SS3 sequence: \eO... (F1-F4, some arrows)
       read_parse_byte  # consume 'O'
       parse_ss3_sequence
-    when 0x00..0x1A, 0x7F
+    when 0x00..0x1A, 0x1C..0x1F, 0x7F
       # Alt+control key: \e followed by a control byte or DEL
       read_parse_byte # consume the control byte
       control_key_event(byte, Modifier::Alt)
