@@ -1,0 +1,20 @@
+name: Contributor Mural
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: crystal-actions/contributor-mural@21ba2673606ab7a3d0557c8c35ace4bb3124f414 # v1.8.0
+        with:
+          no_commit: "true"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: contributor-mural
+          path: CONTRIBUTOR_MURAL.svg
+          if-no-files-found: error
