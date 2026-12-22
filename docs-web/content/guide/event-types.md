@@ -1,6 +1,6 @@
 +++
 title = "Event Types"
-description = "Key, mouse, resize, tick, and mode change payloads."
+description = "Key, mouse, resize, tick, mode change, and preedit payloads."
 weight = 50
 +++
 
@@ -8,7 +8,7 @@ weight = 50
 
 `Event::Any` is:
 
-`Event::Key | Event::Mouse | Event::Resize | Event::Tick | Event::ModeChange`
+`Event::Key | Event::Mouse | Event::Resize | Event::Tick | Event::ModeChange | Event::Preedit`
 
 ## Key Event
 
@@ -55,3 +55,10 @@ event.changed?
 event.to_raw?
 event.from_raw?
 ```
+
+## Preedit Event
+
+`event.text` is a `String` containing in-progress input method composition.
+Display it as a preview, not as committed input. Clear the preview on empty
+text or commit. Terminals without preedit reporting may send only committed
+characters as `Key` events.

@@ -6,7 +6,7 @@ weight = 40
 
 # Events
 
-All runtime input flows through `Event::Any`.
+The event loop delivers `Event::Any` values.
 
 ## Polling APIs
 
@@ -53,6 +53,7 @@ termisu.each_event do |event|
   when Termisu::Event::Resize
   when Termisu::Event::Tick
   when Termisu::Event::ModeChange
+  when Termisu::Event::Preedit
   end
 end
 ```
