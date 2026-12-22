@@ -13,10 +13,13 @@ shards build ameba
 shards build hace
 
 # Common tasks (use bin/hace)
-bin/hace spec           # Run all tests
+bin/hace spec           # Run unit specs
 bin/hace format         # Format code
 bin/hace ameba          # Run linter
-bin/hace all            # Format, lint, and test (parallel)
+bin/hace all            # Format, static checks and unit specs only
+bin/hace e2e            # Native Crystal PTY suite
+bin/hace c:test         # Builds the native library and runs C tests
+bin/hace js:test        # Bun tests against the built library
 
 # Run specific test file
 crystal spec spec/termisu/buffer_spec.cr

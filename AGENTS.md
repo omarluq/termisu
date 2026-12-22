@@ -5,7 +5,7 @@ Guidance for coding agents working in the Termisu repository.
 ## Scope
 
 - This repo is primarily a Crystal library for terminal UIs.
-- There are also Bun/TypeScript workspaces in `javascript/core` and `e2e`.
+- Bun bindings live in `javascript/core`; native Crystal PTY specs live in `spec/e2e`.
 - Prefer changing the smallest surface area that solves the task.
 - Follow existing architecture and naming before introducing new abstractions.
 - Read `CLAUDE.md` first for architecture, command aliases, and project-specific patterns.
@@ -66,8 +66,7 @@ bun install
 bin/hace js:typecheck
 bin/hace js:test
 bin/hace js:check
-bin/hace e2e:test
-bin/hace e2e:check
+bin/hace e2e
 
 # Docs site
 bin/hace docs:build
@@ -81,13 +80,13 @@ bin/hace docs:serve
 - `--example` also works when the example name is stable.
 - Crystal specs mirror `src/` structure under `spec/termisu/`.
 - For Bun tests in `javascript/core`, run `bun test tests/path/to/file.test.ts` from `javascript/core`.
-- For E2E tests, inspect the `e2e` workspace and run the narrowest supported `tui-test` target if the test runner accepts one; otherwise use the full `bin/hace e2e:test` command.
+- For focused E2E tests, run `bin/hace e2e:build` then `crystal spec spec/e2e/colors_spec.cr`.
 
 ## Validation Order
 
 - For Crystal-only changes: run `bin/hace format`, `bin/hace ameba`, then `bin/hace spec`.
-- For JS workspace changes: run the relevant `bin/hace js:*` or `bin/hace e2e:*` commands.
-- Before finishing a non-trivial change, prefer `bin/hace all` if the touched areas are covered by it.
+- For JS workspace changes: run the relevant `bin/hace js:*` commands after `bin/hace ffi:build`.
+- `bin/hace all` covers unit specs and static checks. Run `e2e`, `c:test` and `js:test` separately.
 - If you touch C ABI files, also run `bin/hace c:check` and `bin/hace c:test`.
 
 ## Repository Layout
@@ -96,7 +95,7 @@ bin/hace docs:serve
 - `src/termisu.cr` is the public entry point and requires the internal tree.
 - `spec/termisu/` mirrors the `src/termisu/` structure.
 - `spec/support/`, `spec/shared/`, and `examples/` are the best behavior references.
-- `javascript/core/` contains Bun FFI bindings; `e2e/` contains terminal integration tests.
+- `javascript/core/` contains Bun FFI bindings; `spec/e2e/` contains terminal integration tests.
 
 ## Subsystem Maintainer Map
 
@@ -110,9 +109,9 @@ bin/hace docs:serve
 - Poller Backends / Cross-Platform Timing: maintainer `@omarluq`; inspect `src/termisu/event/poller/`, `src/termisu/event/source/timer.cr`, and `src/termisu/event/source/system_timer.cr`; preserve platform branches and shutdown semantics.
 - Terminfo + Capability Layer: maintainer `@omarluq`; start in `src/termisu/terminfo/`; parser, database lookup, builtins, and `tparm` logic should be treated as one compatibility surface.
 - Logging: maintainer `@omarluq`; keep `src/termisu/log.cr` low-noise and best-effort, and avoid introducing logging that changes terminal timing or cleanup paths.
-- FFI / C ABI: maintainer `@omarluq`; check `src/c/`, `include/`, and `spec/c/` together, then run the dedicated `bin/hace ffi:build`, `bin/hace c:check`, and `bin/hace c:test` commands when behavior changes.
+- FFI / C ABI: maintainer `@omarluq`; check `src/termisu/ffi/`, `include/`, and `tests/c/` together, then run the dedicated `bin/hace ffi:build`, `bin/hace c:check`, and `bin/hace c:test` commands when behavior changes.
 - JavaScript/Bun Wrapper: maintainer `@omarluq`; use `javascript/core/` as the source of truth for Bun bindings and keep it aligned with the Crystal/C ABI surface.
-- E2E / PTY Testing: maintainer `@omarluq`; inspect `e2e/` and related docs before changing terminal sequencing, async timing, or snapshot-style expectations.
+- E2E / PTY Testing: maintainer `@omarluq`; inspect `spec/e2e/` and related docs before changing terminal sequencing, async timing, or snapshot-style expectations.
 - Examples: maintainer `@omarluq`; keep `examples/` representative of supported public APIs, especially when changing ergonomics or output behavior.
 - Specs / Shared Test Infra: maintainer `@omarluq`; prefer mirrored specs under `spec/termisu/` and reuse helpers from `spec/support/` and `spec/shared/` before adding new scaffolding.
 - Docs / Contributor Guidance: maintainer `@omarluq`; update `AGENTS.md`, `CLAUDE.md`, `PROJECT_INDEX.md`, `README.md`, `CONTRIBUTING.md`, and `docs/` or `docs-web/` when public behavior or contributor workflow changes.
@@ -181,7 +180,7 @@ bin/hace docs:serve
 ## Commit and Hook Awareness
 
 - Pre-commit hooks are managed by Lefthook via `lefthook.yml`.
-- Hooks run Crystal formatting/linting and relevant E2E formatting/linting.
+- Hooks run Crystal formatting/linting (including E2E specs) and YAML formatting.
 - Update docs or examples when public behavior changes.
 
 ## Agent Workflow Tips

@@ -222,7 +222,7 @@ not a silently skipped test.
 
 ## Code Coverage
 
-Code coverage is automatically generated and uploaded to [Codecov](https://codecov.io) on every push to `main`. The CI workflow uses [kcov](https://github.com/SimonKagstrom/kcov) to measure coverage.
+`bin/hace coverage` builds the PTY fixtures and runs unit and E2E specs under [kcov](https://github.com/SimonKagstrom/kcov). CI uploads coverage to [Codecov](https://codecov.io) on matching pushes to `main`.
 
 View coverage reports at: `https://codecov.io/gh/omarluq/termisu`
 
@@ -237,7 +237,10 @@ Run `bin/hace --list` to see all available tasks. Key tasks:
 | `bin/hace colors`      | Run colors example            |
 | `bin/hace format`      | Format code                   |
 | `bin/hace ameba`       | Run Ameba linter              |
-| `bin/hace all`         | Format, lint, and test        |
+| `bin/hace all`         | Format, static checks, units  |
+| `bin/hace e2e`         | Build and run native PTY tests |
+| `bin/hace c:test`      | Build library and run C tests |
+| `bin/hace js:test`     | Test Bun with built library   |
 | `bin/hace bench`       | Run benchmarks (release mode) |
 | `bin/hace bench-quick` | Run benchmarks (dev mode)     |
 | `bin/hace clean`       | Clean build artifacts         |
@@ -288,7 +291,7 @@ end
 1. **Fork** the repository
 2. **Create a branch** for your feature or fix
 3. **Write tests** for new functionality
-4. **Run `bin/hace all`** to format, lint, and test
+4. **Run `bin/hace all`** for static checks, formatting and unit specs. Run `bin/hace e2e`, `bin/hace c:test` and `bin/hace js:test` separately for integration coverage.
 5. **Commit** with a clear message
 6. **Push** and create a Pull Request
 

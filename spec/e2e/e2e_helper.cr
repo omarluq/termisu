@@ -7,9 +7,12 @@ require "../../src/termisu/testing"
 module E2EHelper
   SNAPSHOT_DIR = "spec/e2e/__snapshots__"
 
-  # Skips the example with a clear message if its binary hasn't been built.
+  # Only ad hoc crystal spec runs may skip unbuilt examples.
   macro requires_binary(path)
-    pending!("{{path.id}} not built — run `bin/hace e2e`") unless File.exists?({{path}})
+    unless File.exists?({{path}})
+      fail "{{path.id}} not built" if ENV["TERMISU_CTTY_EXEC"]?
+      pending!("{{path.id}} not built — run `bin/hace e2e`")
+    end
   end
 
   # Compares the terminal's rendered screen against a committed snapshot.
