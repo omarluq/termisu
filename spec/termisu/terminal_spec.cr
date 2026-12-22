@@ -183,6 +183,22 @@ describe Termisu::Terminal do
     end
   end
 
+  describe "#resize" do
+    it "preserves the cached size, cursor and cells after rejection" do
+      terminal = Termisu::Terminal.new(sync_updates: false)
+      terminal.resize(5, 3)
+      terminal.move_cursor(3, 2)
+      terminal.set_cell(2, 1, 'A')
+
+      expect_raises(ArgumentError) { terminal.resize(2, -1) }
+      terminal.size.should eq({5, 3})
+      {terminal.cursor.x, terminal.cursor.y}.should eq({3, 2})
+      terminal.get_cell(2, 1).as(Termisu::Cell).grapheme.should eq("A")
+    ensure
+      terminal.try &.close
+    end
+  end
+
   describe "#size" do
     it "returns non-negative integer dimensions" do
       terminal = CaptureTerminal.new
