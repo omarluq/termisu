@@ -27,6 +27,12 @@ module Termisu::Bench
       BenchGroup.new("Color Creation", capture.results)
     end
 
+    def rgb_ramps
+      gradient = Array.new(256) { |i| {i.to_u8, (255 - i).to_u8, (i * 3).to_u8!} }
+      gray = Array.new(256) { |i| {i.to_u8, i.to_u8, i.to_u8} }
+      {gradient, gray}
+    end
+
     private def run_conversion_benchmarks(config : BenchConfig) : BenchGroup
       capture = BenchCapture.new(config)
 
@@ -41,6 +47,12 @@ module Termisu::Bench
       capture.report("rgb_to_ansi8") do
         Color::Conversions.rgb_to_ansi8(128_u8, 64_u8, 200_u8)
       end
+
+      # Precompute inputs so each timed operation converts a whole ramp, not a constant.
+      gradient, gray = rgb_ramps
+      capture.report("ANSI256 gradient (256 RGB)") { gradient.sum { |rgb| Color::Conversions.rgb_to_ansi256(*rgb) } }
+      capture.report("ANSI256 grayscale (256 RGB)") { gray.sum { |rgb| Color::Conversions.rgb_to_ansi256(*rgb) } }
+      capture.report("ANSI8 gradient (256 RGB)") { gradient.sum { |rgb| Color::Conversions.rgb_to_ansi8(*rgb) } }
 
       BenchGroup.new("Color Conversions", capture.results)
     end
