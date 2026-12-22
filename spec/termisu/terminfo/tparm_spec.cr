@@ -59,6 +59,12 @@ describe Termisu::Terminfo::Tparm do
         Termisu::Terminfo::Tparm.process("%p1%c", 65).should eq("A")
       end
 
+      it "writes raw control and high bytes with %c, substituting 0x80 for zero" do
+        {0 => 128, 1 => 1, 10 => 10, 27 => 27, 127 => 127, 255 => 255, -1 => 255, 257 => 1}.each do |value, byte|
+          Termisu::Terminfo::Tparm.process("%p1%c!", value).to_slice.should eq(Bytes[byte.to_u8, 33])
+        end
+      end
+
       it "handles zero with %d" do
         Termisu::Terminfo::Tparm.process("%p1%d", 0).should eq("0")
       end

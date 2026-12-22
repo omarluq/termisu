@@ -336,6 +336,13 @@ describe Termisu::Terminfo do
   end
 
   describe "runtime capability composition" do
+    it "writes vt52 cursor coordinates as single bytes" do
+      data = create_sparse_terminfo_data({"cup" => "\eY%p1%' '%+%c%p2%' '%+%c"})
+      with_mock_terminfo_database("zterm-termisu-vt52", data) do
+        Termisu::Terminfo.new.cursor_position_seq(2, 128).to_slice.should eq(Bytes[27, 89, 34, 160])
+      end
+    end
+
     it "ignores vt100 padding before caching static and parameterized output" do
       data = create_sparse_terminfo_data({
         "clear" => "\e[H\e[J$<50>",

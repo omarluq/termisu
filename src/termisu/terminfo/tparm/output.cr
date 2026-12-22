@@ -2,10 +2,11 @@
 #
 # Handles output formatting (%d, %c, %s) and unary operations (%l, %!, %~).
 module Termisu::Terminfo::Tparm::Output
-  # %c - Pop value and output as ASCII character.
+  # %c writes one byte. ncurses substitutes 0x80 for a zero argument.
   @[AlwaysInline]
   private def output_char
-    @output << pop.to_i.unsafe_chr
+    value = pop
+    @output.write_byte(value.zero? ? 0x80_u8 : value.to_u8!)
   end
 
   # %d - Pop value and output as decimal integer.
