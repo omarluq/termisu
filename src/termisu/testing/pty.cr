@@ -119,6 +119,8 @@ module Termisu::Testing
       @status || raise "Missing PTY child status"
     end
 
+    # Returns true only when the child status has been cached.
+    # Remains false if waiting for the child fails.
     def exited? : Bool
       @finished.closed? && !@status.nil?
     end
