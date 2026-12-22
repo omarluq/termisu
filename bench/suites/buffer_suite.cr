@@ -313,16 +313,20 @@ module Termisu::Bench
       BenchGroup.new("Full Screen Fill", capture.results)
     end
 
-    # Logical payload only: excludes array headers, row metadata and String bodies.
+    # Only the packed front/back keys, not text references or row metadata.
     private class FrameBuffer < Buffer
-      def plane_bytes : Int64
-        (@front_keys.size.to_i64 + @back_keys.size) * sizeof(UInt128) + @graphemes.size.to_i64 * sizeof(String)
+      def key_bytes : Int64
+        payload_bytes(@front_keys) + payload_bytes(@back_keys)
+      end
+
+      private def payload_bytes(keys : Array(T)) : Int64 forall T
+        keys.size.to_i64 * sizeof(T)
       end
     end
 
     private def add_frame_job(capture : BenchCapture, width : Int32, height : Int32) : Nil
       buffer = FrameBuffer.new(width, height)
-      name = "Char+diff #{width}x#{height} #{buffer.plane_bytes}B"
+      name = "A/B diff #{width}x#{height} keys:#{buffer.key_bytes}B"
       add_fill_job(capture, name, buffer, 'A', 'B', NullRenderer.new)
     end
 
