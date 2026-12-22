@@ -113,7 +113,7 @@ jobs:
             clang-tidy -quiet examples/c/basic.c --config-file=.clang-tidy -- -std=c11 -Iinclude
             clang-tidy -quiet tests/c/ffi_test.c --config-file=.clang-tidy -- -std=c11 -Iinclude
             bin/hace ffi:build
-            cc tests/c/ffi_test.c -Iinclude -Lbin -ltermisu -o bin/termisu-c-test
+            cc -pthread tests/c/ffi_test.c -Iinclude -Lbin -ltermisu -o bin/termisu-c-test
             LD_LIBRARY_PATH="$PWD/bin" script -q /dev/null ./bin/termisu-c-test
   # Bun does not currently support FreeBSD natively, so the TypeScript FFI
   # matrix remains Linux/macOS until the runtime becomes available there.
