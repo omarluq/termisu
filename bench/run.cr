@@ -9,9 +9,11 @@ require "./bench_runner"
 require "./suites/buffer_suite"
 require "./suites/color_suite"
 require "./suites/parser_suite"
+require "./suites/terminal_suite"
 
 # Usage:
 #   crystal run bench/run.cr --release
+#   With a controlling TTY: TERM=xterm-256color TERMISU_BENCH_TERMINAL=1 crystal run bench/run.cr --release
 # For process-level distributions, invoke the release binary at least five
 # times and set TERMISU_BENCH_RUN and TERMISU_BENCH_AFFINITY to describe the
 # externally controlled run/affinity environment.
@@ -220,6 +222,9 @@ module Termisu::Bench
     run_suite(suites, renderer, "Harness") { AllocationControlSuite.run(config) }
     run_suite(suites, renderer, "Buffer") { BufferSuite.run(config) }
     run_suite(suites, renderer, "Color") { ColorSuite.run(config) }
+    if ENV["TERMISU_BENCH_TERMINAL"]? == "1"
+      run_suite(suites, renderer, "Terminal") { TerminalSuite.run(config) }
+    end
     run_suite(suites, renderer, "Parser") { ParserSuite.run(config) }
 
     renderer.render_gc_stats
