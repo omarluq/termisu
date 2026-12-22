@@ -1392,6 +1392,18 @@ describe Termisu::Input::Parser do
 end
 
 describe Termisu::Input::Parser do
+  it "rejects invalid CSI-u and modifyOtherKeys scalars without swallowing the next key" do
+    [0xD800, 0xDFFF, 0x110000].each do |codepoint|
+      ["\e[#{codepoint}u", "\e[#{codepoint};1;120u", "\e[27;5;#{codepoint}~"].each do |sequence|
+        events = parse_events("#{sequence}x".to_slice, 2)
+        invalid = events[0].as(Termisu::Event::Key)
+        invalid.key.should eq(Termisu::Input::Key::Unknown)
+        invalid.char.should be_nil
+        events[1].as(Termisu::Event::Key).char.should eq('x')
+      end
+    end
+  end
+
   describe "Kitty CSI-u text field parsing" do
     it "keeps all codepoints of a multi-codepoint text field (no ':' truncation)" do
       # CSI 0;1;4352:4449 u -> pure-text (preedit) event carrying two Hangul jamo.
