@@ -54,7 +54,7 @@
       @fd_to_timer = {} of Int32 => UInt64
       @next_timer_id = 0_u64
       @closed = false
-      Log.debug { "Linux poller created with epoll_fd=#{@epoll_fd}" }
+      poller_debug { "Linux poller created with epoll_fd=#{@epoll_fd}" }
     end
 
     def register_fd(fd : Int32, events : FDEvents) : Nil
@@ -76,7 +76,7 @@
           raise IO::Error.from_errno("epoll_ctl ADD fd=#{fd}")
         end
       end
-      Log.debug { "Registered fd=#{fd} for events=#{events}" }
+      poller_debug { "Registered fd=#{fd} for events=#{events}" }
     end
 
     def unregister_fd(fd : Int32) : Nil
@@ -87,7 +87,7 @@
       if result < 0 && Errno.value != Errno::ENOENT
         raise IO::Error.from_errno("epoll_ctl DEL fd=#{fd}")
       end
-      Log.debug { "Unregistered fd=#{fd}" }
+      poller_debug { "Unregistered fd=#{fd}" }
     end
 
     def add_timer(interval : Time::Span, repeating : Bool = true) : TimerHandle
@@ -115,7 +115,7 @@
         @timers[id] = TimerState.new(fd, interval, repeating)
         @fd_to_timer[fd] = id
 
-        Log.debug { "Added timer id=#{id} fd=#{fd} interval=#{interval} repeating=#{repeating}" }
+        poller_debug { "Added timer id=#{id} fd=#{fd} interval=#{interval} repeating=#{repeating}" }
         TimerHandle.new(id)
       rescue ex
         LibC.close(fd)
@@ -133,7 +133,7 @@
 
       arm_timerfd(state.fd, interval, state.repeating?)
       @timers[handle.id] = TimerState.new(state.fd, interval, state.repeating?)
-      Log.debug { "Modified timer id=#{handle.id} new_interval=#{interval}" }
+      poller_debug { "Modified timer id=#{handle.id} new_interval=#{interval}" }
     end
 
     def remove_timer(handle : TimerHandle) : Nil
@@ -145,7 +145,7 @@
       @fd_to_timer.delete(state.fd)
       epoll_ctl_retry(LibC::EPOLL_CTL_DEL, state.fd, nil)
       LibC.close(state.fd)
-      Log.debug { "Removed timer id=#{handle.id}" }
+      poller_debug { "Removed timer id=#{handle.id}" }
     end
 
     def wait : PollResult?
@@ -167,7 +167,7 @@
       @fd_to_timer.clear
 
       LibC.close(@epoll_fd)
-      Log.debug { "Linux poller closed" }
+      poller_debug { "Linux poller closed" }
     end
 
     # Internal wait implementation with timeout in milliseconds

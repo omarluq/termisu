@@ -54,7 +54,7 @@
       @registered_fds = Set(Int32).new
       @next_timer_id = 0_u64
       @closed = false
-      Log.debug { "Kqueue poller created with kq=#{@kq}" }
+      poller_debug { "Kqueue poller created with kq=#{@kq}" }
     end
 
     def register_fd(fd : Int32, events : FDEvents) : Nil
@@ -84,7 +84,7 @@
         apply_changes([make_kevent(fd.to_u64, LibC::EVFILT_WRITE, LibC::EV_ADD)])
       end
       @registered_fds << fd
-      Log.debug { "Registered fd=#{fd} for events=#{events}" }
+      poller_debug { "Registered fd=#{fd} for events=#{events}" }
     end
 
     def unregister_fd(fd : Int32) : Nil
@@ -97,7 +97,7 @@
       ]
 
       apply_changes(changes, ignore_errors: true)
-      Log.debug { "Unregistered fd=#{fd}" }
+      poller_debug { "Unregistered fd=#{fd}" }
     end
 
     def add_timer(interval : Time::Span, repeating : Bool = true) : TimerHandle
@@ -117,7 +117,7 @@
       apply_changes([change])
 
       @timers[id] = TimerState.new(id, interval, repeating)
-      Log.debug { "Added timer id=#{id} interval=#{interval} repeating=#{repeating}" }
+      poller_debug { "Added timer id=#{id} interval=#{interval} repeating=#{repeating}" }
       TimerHandle.new(id)
     end
 
@@ -138,7 +138,7 @@
 
       apply_changes([change])
       @timers[handle.id] = TimerState.new(state.ident, interval, state.repeating?)
-      Log.debug { "Modified timer id=#{handle.id} new_interval=#{interval}" }
+      poller_debug { "Modified timer id=#{handle.id} new_interval=#{interval}" }
     end
 
     def remove_timer(handle : TimerHandle) : Nil
@@ -149,7 +149,7 @@
 
       change = make_kevent(state.ident, LibC::EVFILT_TIMER, LibC::EV_DELETE)
       apply_changes([change], ignore_errors: true)
-      Log.debug { "Removed timer id=#{handle.id}" }
+      poller_debug { "Removed timer id=#{handle.id}" }
     end
 
     def wait : PollResult?
@@ -170,7 +170,7 @@
       @timers.clear
       @registered_fds.clear
       LibC.close(@kq)
-      Log.debug { "Kqueue poller closed" }
+      poller_debug { "Kqueue poller closed" }
     end
 
     private def wait_internal(timeout : LibC::Timespec*) : PollResult?
