@@ -217,12 +217,16 @@ class Termisu::Reader
 
       if result > 0
         revents = pollfd.revents
-        # POLLERR/POLLNVAL indicate fd errors - raise rather than silently returning false
-        if (revents & Termisu::System::Poll::POLLERR) != 0 || (revents & Termisu::System::Poll::POLLNVAL) != 0
-          raise Termisu::IOError.select_failed(Errno.value)
+        if (revents & Termisu::System::Poll::POLLNVAL) != 0
+          raise Termisu::IOError.new(Errno::EBADF, "Reader poll() reported POLLNVAL")
         end
-        # POLLIN or POLLHUP means data may be readable (HUP can have trailing data)
-        return (revents & Termisu::System::Poll::POLLIN) != 0 || (revents & Termisu::System::Poll::POLLHUP) != 0
+        # As in the input worker, HUP can accompany POLLERR with trailing bytes.
+        return true if (revents & Termisu::System::Poll::POLLHUP) != 0
+        if (revents & Termisu::System::Poll::POLLERR) != 0
+          # poll succeeded without setting errno; use synthetic EIO for standalone POLLERR.
+          raise Termisu::IOError.new(Errno::EIO, "Reader poll() reported POLLERR (revents=#{revents})")
+        end
+        return (revents & Termisu::System::Poll::POLLIN) != 0
       elsif result == 0
         return false
       end
@@ -233,7 +237,7 @@ class Termisu::Reader
       if errno.eintr?
         retries += 1
         if retries >= MAX_EINTR_RETRIES
-          raise Termisu::IOError.select_failed(errno)
+          raise Termisu::IOError.new(errno, "Reader poll() failed")
         end
 
         # Check if timeout has expired during retries
@@ -244,7 +248,7 @@ class Termisu::Reader
         next
       end
 
-      raise Termisu::IOError.select_failed(errno)
+      raise Termisu::IOError.new(errno, "Reader poll() failed")
     end
   end
 

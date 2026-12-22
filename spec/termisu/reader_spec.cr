@@ -1,5 +1,23 @@
 require "../spec_helper"
 
+{% if flag?(:linux) %}
+  require "c/sys/resource"
+  require "../../src/termisu/testing/pty"
+
+  private def with_high_reader(fd : Int32, &)
+    min_fd = Termisu::Reader::FD_SETSIZE
+    limit = uninitialized LibC::Rlimit
+    LibC.getrlimit(LibC::RLIMIT_NOFILE, pointerof(limit)).should eq(0)
+    pending!("RLIMIT_NOFILE=#{limit.rlim_cur} cannot allocate fd >= #{min_fd}") if limit.rlim_cur <= min_fd
+
+    high_fd = LibC.fcntl(fd, 0, min_fd) # F_DUPFD
+    high_fd.should be >= min_fd
+    yield Termisu::Reader.new(high_fd)
+  ensure
+    LibC.close(high_fd) if high_fd && high_fd >= 0
+  end
+{% end %}
+
 describe Termisu::Reader do
   describe "#clear_buffer and #close" do
     it "are safe to call multiple times" do
@@ -287,22 +305,61 @@ describe Termisu::Reader do
       reader.close
     end
 
-    it "raises IOError (not IndexError) for very high fd" do
-      # Test with fd well above FD_SETSIZE to confirm poll fallback.
-      # Using a synthetic fd value that's guaranteed not to be open.
-      temp_reader, temp_writer = IO.pipe
-      closed_fd = temp_reader.fd
-      temp_reader.close
-      temp_writer.close
-
-      # Use the closed fd + FD_SETSIZE to guarantee > 1024
-      high_fd = closed_fd + Termisu::Reader::FD_SETSIZE
-      reader = Termisu::Reader.new(high_fd)
-      expect_raises(Termisu::IOError) do
+    it "reports POLLNVAL as EBADF regardless of the previous errno" do
+      reader = Termisu::Reader.new(Int32::MAX)
+      error = expect_raises(Termisu::IOError) do
+        Errno.value = Errno::EACCES
         reader.available?
       end
-      reader.close
+      error.errno.should eq(Errno::EBADF)
+      error.message.to_s.should contain("POLLNVAL")
     end
+
+    {% if flag?(:linux) %}
+      it "drains a high fd with readable data and HUP before EOF" do
+        IO.pipe do |input, output|
+          with_high_reader(input.fd) do |reader|
+            output.print "ab"
+            output.close
+            reader.read_byte(0).should eq('a'.ord)
+            reader.read_byte(0).should eq('b'.ord)
+            reader.read_byte(0).should be_nil
+            reader.eof?.should be_true
+          end
+        end
+      end
+
+      it "reads EOF when a high PTY slave reports HUP together with POLLERR" do
+        master = slave = -1
+        Termisu::Testing::Pty::LibPty.openpty(pointerof(master), pointerof(slave), nil, nil, nil).should eq(0)
+        begin
+          with_high_reader(slave) do |reader|
+            LibC.close(master)
+            master = -1
+            reader.read_byte(0).should be_nil
+            reader.eof?.should be_true
+          end
+        ensure
+          LibC.close(master) if master >= 0
+          LibC.close(slave)
+        end
+      end
+
+      it "reports POLLERR without attributing a stale errno to poll" do
+        IO.pipe do |input, output|
+          input.close
+          with_high_reader(output.fd) do |reader|
+            error = expect_raises(Termisu::IOError) do
+              Errno.value = Errno::EACCES
+              reader.available?
+            end
+            error.errno.should eq(Errno::EIO)
+            flags = Termisu::System::Poll::POLLERR
+            error.message.should eq("Reader poll() reported POLLERR (revents=#{flags}): #{Errno::EIO.message}")
+          end
+        end
+      end
+    {% end %}
 
     it "normal pipe fd uses select path and works correctly" do
       # Low fds (< 1024) still use the select(2) path.
