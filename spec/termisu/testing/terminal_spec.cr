@@ -63,15 +63,32 @@ describe Termisu::Testing::Terminal do
 
   describe "#wait_for_exit" do
     it "distinguishes early PTY EOF from a later nonzero exit" do
-      script = "printf final; exec 0<&- 1>&- 2>&-; sleep 1; exit 7"
-      Termisu::Testing.terminal("sh", ["-c", script]) do |term|
-        term.wait_until { term.reader_finished? }.should be_true
-        term.get_by_text("final").should be_true
-        term.exited?.should be_false
-        term.wait_for_exit(50.milliseconds).should be_nil
-        term.wait_for_exit.try(&.exit_code?).should eq(7)
-        term.exited?.should be_true
-        term.wait_for_exit(Time::Span.zero).try(&.exit_code?).should eq(7)
+      script = <<-SH
+        printf final
+        exec 0<&- 1>&- 2>&-
+        attempts=0
+        until [ -s "$1" ]; do
+          [ "$attempts" -lt 200 ] || exit 124
+          sleep 0.05
+          attempts=$((attempts + 1))
+        done
+        exit 7
+        SH
+      File.tempfile("termisu-release") do |release|
+        Termisu::Testing.terminal("sh", ["-c", script, "sh", release.path]) do |term|
+          term.wait_until { term.reader_finished? }.should be_true
+          term.get_by_text("final").should be_true
+          term.exited?.should be_false
+          term.wait_for_exit(50.milliseconds).should be_nil
+
+          release.print "go"
+          release.flush
+          term.wait_for_exit.try(&.exit_code?).should eq(7)
+          term.exited?.should be_true
+          term.wait_for_exit(Time::Span.zero).try(&.exit_code?).should eq(7)
+        end
+      ensure
+        release.delete
       end
     end
   end
