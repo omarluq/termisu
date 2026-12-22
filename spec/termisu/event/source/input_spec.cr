@@ -26,6 +26,32 @@ private def receive_input_key(channel : Channel(Termisu::Event::Any),
   end
 end
 
+private class RetainedFragmentParser < Termisu::Input::Parser
+  @retained = Channel(Nil).new
+
+  def poll_ready_event : Termisu::Event::Any?
+    event = super
+    if @fragment_deadline && !@retained.closed?
+      # Hold the first incomplete fragment across scheduler delays, not across EIO.
+      @fragment_deadline = monotonic_now + 1.hour
+      @retained.close
+    end
+    event
+  end
+
+  def wait_for_fragment : Nil
+    select
+    when @retained.receive?
+    when timeout(500.milliseconds)
+      fail "input fragment was not retained"
+    end
+  end
+
+  def resume_timeout : Nil
+    @fragment_deadline = monotonic_now + ESCAPE_TIMEOUT_MS.milliseconds
+  end
+end
+
 private class FailingStartupInput < Termisu::Event::Source::Input
   getter errors = Channel(Termisu::IOError).new(1)
 
@@ -343,13 +369,14 @@ describe Termisu::Event::Source::Input do
         read_fd, write_fd = create_pipe
         begin
           reader = Termisu::Reader.new(read_fd, 1)
-          parser = Termisu::Input::Parser.new(reader)
+          parser = RetainedFragmentParser.new(reader)
           source = Termisu::Event::Source::Input.new(reader, parser)
           channel = Channel(Termisu::Event::Any).new(10)
           source.start(channel)
           input = "q#{prefix}"
           LibC.write(write_fd, input.to_unsafe, input.bytesize)
           receive_input_key(channel).char.should eq('q')
+          parser.wait_for_fragment
           select
           when event = channel.receive
             fail "fragment emitted #{event} before the suffix arrived"
@@ -374,16 +401,17 @@ describe Termisu::Event::Source::Input do
       read_fd, write_fd = create_pipe
       begin
         reader = Termisu::Reader.new(read_fd)
-        parser = Termisu::Input::Parser.new(reader)
+        parser = RetainedFragmentParser.new(reader)
         source = Termisu::Event::Source::Input.new(reader, parser)
         channel = Channel(Termisu::Event::Any).new(1)
         source.start(channel)
-        started = monotonic_now
         LibC.write(write_fd, "q\e".to_unsafe, 2)
         receive_input_key(channel).char.should eq('q')
-        sleep 5.milliseconds
+        parser.wait_for_fragment
         source.stop
         source.prepare_raw_handoff.should be_false
+        started = monotonic_now
+        parser.resume_timeout
         source.start(channel)
         receive_input_key(channel).key.should eq(Termisu::Input::Key::Escape)
         (monotonic_now - started).should be >= 40.milliseconds
@@ -1137,17 +1165,17 @@ describe Termisu::Event::Source::Input do
         Termisu::Testing::Pty::LibPty.openpty(pointerof(master), pointerof(slave), nil, nil, nil).should eq(0)
         begin
           reader = InputReadinessCountingReader.new(master)
-          parser = Termisu::Input::Parser.new(reader)
+          parser = RetainedFragmentParser.new(reader)
           source = Termisu::Event::Source::Input.new(reader, parser)
           channel = Channel(Termisu::Event::Any).new(2)
           source.start(channel)
           LibC.write(slave, "q\e".to_unsafe, 2).should eq(2)
           receive_input_key(channel).char.should eq('q')
+          parser.wait_for_fragment
           source.stop
-          deadline = parser.@fragment_deadline || fail "Escape was not retained"
+          source.prepare_raw_handoff.should be_false
           LibC.close(slave)
           slave = -1
-          monotonic_now.should be < deadline
           source.start(channel)
           receive_input_key(channel).key.should eq(Termisu::Input::Key::Escape)
           waits = reader.wait_count.get
