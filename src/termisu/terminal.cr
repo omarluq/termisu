@@ -1186,6 +1186,8 @@ class Termisu::Terminal < Termisu::Renderer
     write(enabled ? BRACKETED_PASTE_ENABLE : BRACKETED_PASTE_DISABLE)
   end
 
+  # Writes the terminal title using the terminfo status-line sequences.
+  # Assigning the current title again writes nothing.
   def title=(title : String)
     return title if title == @title
     write(@terminfo.to_status_line_seq + title + @terminfo.from_status_line_seq)
