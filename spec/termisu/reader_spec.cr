@@ -36,6 +36,18 @@ describe Termisu::Reader do
       reader.close
       reader.close
     end
+
+    it "leaves the borrowed pipe usable after repeated closes" do
+      IO.pipe do |input, output|
+        reader = Termisu::Reader.new(input.fd)
+        reader.close
+        reader.close
+
+        output.write_byte('x'.ord.to_u8)
+        output.flush
+        input.read_byte.should eq('x'.ord.to_u8)
+      end
+    end
   end
 
   describe "#available? and #wait_for_data" do
