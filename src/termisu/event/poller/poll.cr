@@ -179,7 +179,8 @@ class Termisu::Event::Poller::Poll < Termisu::Event::Poller
 
       # Check for timeout (no events, no timers, deadline passed)
       return nil if deadline_expired?(deadline, now)
-      return nil if result == 0 && @timers.empty?
+      # A capped poll may have covered only part of a long user timeout.
+      return nil if result == 0 && @timers.empty? && timeout_ms != Int32::MAX
 
       # No events found, continue polling
       # This can happen if timeout was from timer calculation
@@ -224,12 +225,13 @@ class Termisu::Event::Poller::Poll < Termisu::Event::Poller
 
   # Calculates poll timeout based on timer deadlines and user deadline
   private def calculate_timeout(deadline : MonotonicTime?, now : MonotonicTime) : Int32
+    return 0 if deadline_expired?(deadline, now)
     timer_timeout = timer_timeout_ms(now)
 
     # Calculate remaining time to user deadline
     user_ms = if deadline
                 remaining = deadline - now
-                remaining.total_milliseconds.to_i.clamp(0, Int32::MAX)
+                remaining.total_milliseconds.clamp(0, Int32::MAX).to_i
               else
                 nil
               end
@@ -258,7 +260,7 @@ class Termisu::Event::Poller::Poll < Termisu::Event::Poller
 
     @timers.each_value do |state|
       remaining = state.next_deadline - now
-      ms = remaining.total_milliseconds.to_i.clamp(0, Int32::MAX)
+      ms = remaining.total_milliseconds.clamp(0, Int32::MAX).to_i
       min_timeout = ms if ms < min_timeout
     end
 
@@ -311,7 +313,7 @@ class Termisu::Event::Poller::Poll < Termisu::Event::Poller
       result = Termisu::System::Readiness.poll(@fds.to_unsafe, Termisu::System::Poll::NfdsT.new(@fds.size), remaining)
       if result < 0 && Errno.value == Errno::EINTR
         if remaining >= 0 # finite timeout — subtract elapsed time
-          elapsed = (monotonic_now - start).total_milliseconds.to_i
+          elapsed = (monotonic_now - start).total_milliseconds.clamp(0, remaining).to_i
           remaining -= elapsed
           return 0 if remaining <= 0 # timeout expired during retries
         end
