@@ -304,32 +304,51 @@ module Termisu::Bench
     private def run_fill_operations(config : BenchConfig) : BenchGroup
       capture = BenchCapture.new(config)
 
-      add_fill_job(capture, "fill small A/B (80x24)", Buffer.new(80, 24))
-      add_fill_job(capture, "fill medium A/B (120x40)", Buffer.new(120, 40))
-
+      add_fill_job(capture, "fill small A/B (80x24)", Buffer.new(80, 24), "A", "B")
+      add_fill_job(capture, "fill medium A/B (120x40)", Buffer.new(120, 40), "A", "B")
+      add_fill_job(capture, "Char ASCII (120x40)", Buffer.new(120, 40), 'A', 'B')
+      add_fill_job(capture, "Char non-ASCII (120x40)", Buffer.new(120, 40), 'é', 'ñ')
+      add_frame_job(capture, 120, 40)
+      add_frame_job(capture, 512, 256)
       BenchGroup.new("Full Screen Fill", capture.results)
     end
 
-    private def add_fill_job(capture : BenchCapture, name : String, buffer : Buffer) : Nil
+    # Logical payload only: excludes array headers, row metadata and String bodies.
+    private class FrameBuffer < Buffer
+      def plane_bytes : Int64
+        (@front_keys.size.to_i64 + @back_keys.size) * sizeof(UInt128) + @graphemes.size.to_i64 * sizeof(String)
+      end
+    end
+
+    private def add_frame_job(capture : BenchCapture, width : Int32, height : Int32) : Nil
+      buffer = FrameBuffer.new(width, height)
+      name = "Char+diff #{width}x#{height} #{buffer.plane_bytes}B"
+      add_fill_job(capture, name, buffer, 'A', 'B', NullRenderer.new)
+    end
+
+    private def add_fill_job(capture : BenchCapture, name : String, buffer : Buffer, first : T, second : T,
+                             renderer : NullRenderer? = nil) : Nil forall T
       probe = MutationProbe.new
       alternate = false
-      expected_a = Cell.new("A")
-      expected_b = Cell.new("B")
+      expected_a = Cell.new(first.to_s)
+      expected_b = Cell.new(second.to_s)
       last_x = buffer.width - 1
       last_y = buffer.height - 1
       capture.report(
         name,
-        before_sample: -> { probe.reset },
-        sample_metrics: -> { probe.metrics },
+        before_sample: -> { probe.reset; renderer.try &.reset_metrics; nil },
+        sample_metrics: -> { probe.metrics(renderer) },
         mutations_per_iteration: true
       ) do
         alternate = !alternate
         expected = alternate ? expected_a : expected_b
+        value = alternate ? first : second
         before_first = cell_at(buffer, 0, 0)
         before_last = cell_at(buffer, last_x, last_y)
         buffer.height.times do |row|
-          buffer.width.times { |column| buffer.set_cell(column, row, expected.grapheme) }
+          buffer.width.times { |column| buffer.set_cell(column, row, value) }
         end
+        buffer.render_to(renderer) if renderer
         probe.observe_frame_change(buffer, before_first, before_last, expected, last_x, last_y)
       end
     end

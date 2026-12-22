@@ -99,6 +99,10 @@ describe Termisu::Bench::BufferSuite do
       "refill + clear (large)",
       "fill small A/B (80x24)",
       "fill medium A/B (120x40)",
+      "Char ASCII (120x40)",
+      "Char non-ASCII (120x40)",
+      "Char+diff 120x40 #{4800 * (32 + sizeof(String))}B",
+      "Char+diff 512x256 #{131072 * (32 + sizeof(String))}B",
       "render_to (no changes)",
       "render_to (1 cell A/B)",
       "render_to (10% A/B)",
@@ -110,6 +114,14 @@ describe Termisu::Bench::BufferSuite do
       "construct 80x24",
       "resize same (no-op control)",
     ])
+
+    results.select(&.name.starts_with?("Char+diff")).each do |result|
+      cells = result.name.includes?("120x40") ? 4800 : 131072
+      result.samples.each do |sample|
+        sample.metrics.emitted_bytes.should eq(cells * sample.iterations.to_u64)
+        sample.metrics.mutations.should eq(sample.iterations.to_u64)
+      end
+    end
 
     construction = results.find! { |result| result.name == "construct 80x24" }
     no_op = results.find! { |result| result.name == "resize same (no-op control)" }
@@ -124,6 +136,8 @@ describe Termisu::Bench::BufferSuite do
       "refill + clear (large)",
       "fill small A/B (80x24)",
       "fill medium A/B (120x40)",
+      "Char ASCII (120x40)",
+      "Char non-ASCII (120x40)",
       "render_to (1 cell A/B)",
       "render_to (10% A/B)",
       "resize alternating 80x24 / 120x40",
