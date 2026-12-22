@@ -19,6 +19,17 @@ private def blocks_below(term, label) : Int32
 end
 
 describe "Colors example (e2e)" do
+  it "keeps the palette visible until a key and restores the tty on exit" do
+    requires_binary "bin/colors"
+    command = %(before=$(stty -g) && bin/colors && test "$before" = "$(stty -g)" && printf restored)
+    Termisu::Testing.terminal("/bin/sh", ["-c", command], cols: 100, rows: 50) do |term|
+      term.get_by_text("Text with backgrounds").should be_true
+      term.get_by_text("restored", timeout: 100.milliseconds).should be_false
+      term.write("q")
+      term.get_by_text("restored").should be_true
+    end
+  end
+
   describe "section headers" do
     it "shows all section headers in order" do
       with_colors do |term|
