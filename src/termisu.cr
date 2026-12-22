@@ -695,7 +695,7 @@ class Termisu
       begin
         @event_loop.remove_source(timer)
       ensure
-        @timer_source = nil
+        @timer_source = nil if @timer_source.same?(timer)
       end
       lifecycle_log { Log.debug { "Timer disabled" } }
     end
