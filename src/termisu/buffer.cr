@@ -328,17 +328,14 @@ class Termisu::Buffer
         new_graphemes[new_idx] = @graphemes[old_idx]
       end
 
-      # Repair only the back buffer: the front still describes what needs erasing.
-      # - Wide cells at last column cannot have continuation -> replace with default
-      # - Orphan continuation cells -> replace with default
       row_start = row * new_width
       new_width.times do |col|
         idx = row_start + col
 
-        # Wide cell at last column is invalid
-        if col == new_width - 1 && Cell.key_width(new_back[idx]) == 2
-          new_back[idx] = Cell::DEFAULT_KEY
-          next
+        if col == new_width - 1
+          # A clipped front lead cannot match a restored glyph after regrowth.
+          new_front[idx] = INVALID_KEY if Cell.key_width(new_front[idx]) == 2
+          new_back[idx] = Cell::DEFAULT_KEY if Cell.key_width(new_back[idx]) == 2
         end
 
         # Orphan continuation (no leading cell) -> replace with default
