@@ -29,7 +29,7 @@ class MockSource < Termisu::Event::Source
   end
 
   def start(output : Channel(Termisu::Event::Any)) : Nil
-    return unless @running.compare_and_set(false, true)
+    return unless @running.compare_and_set(false, true)[1]
     @output = output
     @fiber = spawn(name: "mock-#{@source_name}") do
       @events.each do |event|
@@ -41,7 +41,7 @@ class MockSource < Termisu::Event::Source
   end
 
   def stop : Nil
-    return unless @running.compare_and_set(true, false)
+    @running.set(false)
   end
 
   def running? : Bool

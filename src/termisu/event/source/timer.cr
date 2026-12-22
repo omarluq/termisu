@@ -78,7 +78,7 @@ class Termisu::Event::Source::Timer < Termisu::Event::Source
   #
   # Prevents double-start with `compare_and_set`.
   def start(output : Channel(Event::Any)) : Nil
-    return unless @running.compare_and_set(false, true)
+    return unless @running.compare_and_set(false, true)[1]
 
     run_token = advance_run_token
 
@@ -100,7 +100,7 @@ class Termisu::Event::Source::Timer < Termisu::Event::Source
   # on its next iteration. Uses compare_and_set for idempotent
   # stop operations - calling stop twice is safe.
   def stop : Nil
-    return unless @running.compare_and_set(true, false)
+    return unless @running.compare_and_set(true, false)[1]
 
     # Invalidate any fiber still parked in `sleep` so it cannot survive into a
     # restart: `start` flips @running back to true before the old fiber wakes,

@@ -80,19 +80,29 @@ describe Termisu::Event::Source::Timer do
       channel.close
     end
 
-    it "prevents double-start (idempotent)" do
-      timer = Termisu::Event::Source::Timer.new
-      channel = Channel(Termisu::Event::Any).new(10)
-
-      timer.start(channel)
+    it "keeps the original worker and output on a second start" do
+      timer = TimerTokenProbe.new
+      original = Channel(Termisu::Event::Any).new(1)
+      other = Channel(Termisu::Event::Any).new(1)
+      timer.start(original)
+      worker = timer.@fiber || fail "timer did not start"
+      timer.start(other)
       timer.running?.should be_true
-
-      # Second start should be a no-op
-      timer.start(channel)
-      timer.running?.should be_true
-
+      timer.@fiber.should be(worker)
+      select
+      when event = original.receive
+        event.should be_a(Termisu::Event::Tick)
+      when other.receive
+        fail "second start redirected ticks"
+      when timeout(1.second)
+        fail "no tick on original channel"
+      end
       timer.stop
-      channel.close
+      stopped = timer.current_token
+      timer.stop
+      timer.current_token.should eq(stopped)
+    ensure
+      timer.try &.stop
     end
   end
 
