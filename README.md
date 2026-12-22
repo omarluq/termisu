@@ -555,6 +555,13 @@ mods.meta?
 
 Termisu exports a C ABI for non-Crystal callers (C/C++/Rust/Zig via FFI).
 
+**ABI 2 migration:** Rebuild the native library and callers together. ABI 1 shipped
+both 96-byte and 128-byte event layouts. ABI 2 requires a 128-byte `termisu_event_t`.
+Check `termisu_abi_version() == TERMISU_FFI_VERSION` before creating a handle.
+The new C header maps `termisu_poll_event` to `termisu_poll_event_v2`; direct FFI
+bindings must load that symbol explicitly. The old symbol returns
+`TERMISU_STATUS_INVALID_ARGUMENT` without reading input or writing an event.
+
 Build the shared library:
 
 ```bash
@@ -581,12 +588,23 @@ Minimal C usage:
 ```c
 #include "termisu/ffi.h"
 
-termisu_handle_t h = termisu_create(1); /* sync updates on */
-if (h == 0) { /* read termisu_last_error_* */ }
+int main(void) {
+  if (termisu_abi_version() != TERMISU_FFI_VERSION) {
+    return 1;
+  }
 
-termisu_set_cell(h, 0, 0, 'H', NULL);
-termisu_render(h);
-termisu_destroy(h);
+  termisu_handle_t h = termisu_create(1); /* sync updates on */
+  if (h == 0) {
+    return 1;
+  }
+
+  int32_t status = termisu_set_cell(h, 0, 0, 'H', NULL);
+  if (status == TERMISU_STATUS_OK) {
+    status = termisu_render(h);
+  }
+  int32_t cleanup = termisu_destroy(h);
+  return status != TERMISU_STATUS_OK || cleanup != TERMISU_STATUS_OK;
+}
 ```
 
 ### JavaScript Package (@termisu/core)

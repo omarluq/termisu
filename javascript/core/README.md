@@ -5,7 +5,7 @@ TypeScript bindings for Termisu using `bun:ffi`.
 ## Requirements
 
 - Bun `>= 1.3`
-- Built Termisu shared library:
+- Termisu shared library built for ABI 2 (`termisu_poll_event_v2`); rebuild older libraries:
   - Linux: `libtermisu.so`
   - macOS: `libtermisu.dylib`
   - Windows: not supported
