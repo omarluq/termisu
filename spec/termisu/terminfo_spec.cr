@@ -422,7 +422,7 @@ describe Termisu::Terminfo do
 
           parsed = Termisu::Terminfo::Parser.parse(
             Termisu::Terminfo::Database.new("xterm").load,
-            Termisu::Terminfo::Capabilities::REQUIRED_FUNCS
+            Termisu::Terminfo::Capabilities::REQUIRED_FUNCS + ["cvvis"]
           )
           expected = parsed.dup
           builtins = Termisu::Terminfo::Builtin.funcs_for("xterm")
