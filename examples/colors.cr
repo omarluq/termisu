@@ -169,4 +169,13 @@ begin
   # Position cursor and render
   termisu.set_cursor(0, y + 2)
   termisu.render
+
+  # Keep the palette visible until a key is pressed or five seconds elapse.
+  deadline = monotonic_now + 5.seconds
+  while (remaining = deadline - monotonic_now) > Time::Span.zero
+    event = termisu.poll_event(remaining)
+    break if event.nil? || event.is_a?(Termisu::Event::Key)
+  end
+ensure
+  termisu.close
 end
