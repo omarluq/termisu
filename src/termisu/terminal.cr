@@ -906,9 +906,9 @@ class Termisu::Terminal < Termisu::Renderer
   # Preserves existing content where possible. Also refreshes the cached
   # size so subsequent size calls reflect the new dimensions.
   def resize(width : Int32, height : Int32)
+    @buffer.resize(width, height)
     @buffer_may_be_dirty = true
     @cached_size = {width, height}
-    @buffer.resize(width, height)
     move_cursor
   end
 

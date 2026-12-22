@@ -69,6 +69,11 @@ end
 
 describe Termisu::Buffer do
   describe ".new" do
+    it "rejects negative dimensions before calculating the cell count" do
+      expect_raises(ArgumentError) { Termisu::Buffer.new(Int32::MIN, 2) }
+      expect_raises(ArgumentError) { Termisu::Buffer.new(2, Int32::MIN) }
+    end
+
     it "creates a buffer with specified dimensions" do
       buffer = Termisu::Buffer.new(80, 24)
       buffer.width.should eq(80)
@@ -849,6 +854,28 @@ describe Termisu::Buffer do
   end
 
   describe "#resize" do
+    it "rejects negative dimensions without changing the buffer" do
+      buffer = Termisu::Buffer.new(5, 3)
+      buffer.set_cell(2, 1, 'A')
+
+      [{-1, 0}, {0, -1}, {-2, -3}, {Int32::MIN, 2}, {2, Int32::MIN}].each do |width, height|
+        expect_raises(ArgumentError) { buffer.resize(width, height) }
+        {buffer.width, buffer.height}.should eq({5, 3})
+        buffer.get_cell(2, 1).as(Termisu::Cell).grapheme.should eq("A")
+      end
+    end
+
+    it "allows zero dimensions and subsequent growth" do
+      buffer = Termisu::Buffer.new(2, 2)
+      [{0, 2}, {2, 0}, {0, 0}].each do |width, height|
+        buffer.resize(width, height)
+        {buffer.width, buffer.height}.should eq({width, height})
+        buffer.get_cell(0, 0).should be_nil
+      end
+      buffer.resize(2, 2)
+      buffer.set_cell(1, 1, 'A').should be_true
+    end
+
     it "preserves existing content when growing" do
       buffer = Termisu::Buffer.new(5, 3)
       buffer.set_cell(2, 1, 'A')

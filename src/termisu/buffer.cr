@@ -56,7 +56,7 @@ class Termisu::Buffer
   # - width: Number of columns
   # - height: Number of rows
   def initialize(@width : Int32, @height : Int32)
-    size = @width * @height
+    size = checked_cell_count(@width, @height)
     @front_keys = Array(UInt128).new(size, Cell::DEFAULT_KEY)
     @back_keys = Array(UInt128).new(size, Cell::DEFAULT_KEY)
     @graphemes = Array(String).new(size, "")
@@ -310,7 +310,7 @@ class Termisu::Buffer
   def resize(new_width : Int32, new_height : Int32)
     return if new_width == @width && new_height == @height
 
-    new_size = new_width * new_height
+    new_size = checked_cell_count(new_width, new_height)
     new_back = Array(UInt128).new(new_size, Cell::DEFAULT_KEY)
     new_front = Array(UInt128).new(new_size, Cell::DEFAULT_KEY)
     new_graphemes = Array(String).new(new_size, "")
@@ -363,6 +363,11 @@ class Termisu::Buffer
     @any_dirty = @height > 0
     @dirty_min_idx = Array(Int32).new(@height) { |row| row * @width }
     @dirty_max_idx = Array(Int32).new(@height) { |row| row * @width + @width - 1 }
+  end
+
+  private def checked_cell_count(width : Int32, height : Int32) : Int32
+    raise ArgumentError.new("Buffer dimensions must be non-negative") if width < 0 || height < 0
+    width * height
   end
 
   # Checks if coordinates are within buffer bounds.

@@ -962,6 +962,18 @@ describe Termisu do
   end
 
   describe "resize event handling" do
+    it "preserves the cached size when a resize event is rejected" do
+      termisu = Termisu.new(sync_updates: false)
+      initial_size = termisu.size
+      events = [Termisu::Event::Resize.new(-1, 2)] of Termisu::Event::Any
+      termisu.add_event_source(MockSource.new("test-resize", events))
+
+      expect_raises(ArgumentError) { termisu.poll_event(100.milliseconds) }
+      termisu.size.should eq(initial_size)
+    ensure
+      termisu.try &.close
+    end
+
     it "resizes the internal buffer before returning a resize event" do
       termisu = Termisu.new(sync_updates: false)
 
