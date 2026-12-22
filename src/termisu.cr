@@ -833,15 +833,17 @@ class Termisu
       previous_mode = @terminal.current_mode
       pause_input_processing if owns_input_pause
 
+      entered = false
       begin
         @terminal.with_mode(mode, preserve_screen) do
+          entered = true
           emit_mode_change(mode, previous_mode)
           yield
         end
       ensure
-        # Emit event for restoration (back to previous mode or raw default).
-        restored_mode = @terminal.current_mode
-        emit_mode_change(restored_mode, mode) if restored_mode
+        if entered && (restored_mode = @terminal.current_mode)
+          emit_mode_change(restored_mode, mode)
+        end
         resume_input_processing if owns_input_pause
         lifecycle_log { Log.debug { "Termisu.with_mode: restored" } }
       end
