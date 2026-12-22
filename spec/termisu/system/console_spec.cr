@@ -1416,6 +1416,13 @@ require "spec"
             WindowsConsoleProbe.with_handle(WindowsConsoleProbe.open_console("CONOUT$")) do |active|
               WindowsConsoleProbe.screen_text(active, 1).should eq([0x03BB_u16])
             end
+            stage = "rejected cbreak"
+            expect_raises(NotImplementedError, "Windows console echo requires canonical input") do
+              term.with_cbreak_mode { fail "entered rejected cbreak" }
+            end
+            term.current_mode.should eq(Termisu::Terminal::Mode.raw)
+            term.poll_event(0).should be_nil
+            stage = "key after rejected cbreak"
             WindowsConsoleProbe.write_keys(input, output, owned, 0x71_u16)
             WindowsConsoleProbe.key_event(term.poll_event(2.seconds)).char.should eq('q')
             stage = "raw wait"

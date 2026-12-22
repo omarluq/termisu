@@ -14,6 +14,13 @@ rescue
   false
 end
 
+private class RejectingModeTerminal < CaptureTerminal
+  def mode=(mode : Termisu::Terminal::Mode)
+    raise NotImplementedError.new("unsupported cbreak") if mode == Termisu::Terminal::Mode.cbreak
+    super
+  end
+end
+
 # Test-only input source that records facade pause/resume handoffs without
 # starting a reader fiber.
 private class PausableInputSource < Termisu::Event::Source::Input
@@ -609,6 +616,31 @@ describe Termisu do
   end
 
   describe "#with_mode" do
+    it "resumes input without reporting a restoration when mode entry fails" do
+      read_fd, write_fd = create_pipe
+      reader = Termisu::Reader.new(read_fd)
+      parser = Termisu::Input::Parser.new(reader)
+      input_source = PausableInputSource.new(reader, parser)
+      resize_source = Termisu::Event::Source::Resize.new(-> { {80, 24} })
+      event_loop = Termisu::Event::Loop.new
+      terminal = RejectingModeTerminal.new
+      terminal.mode = Termisu::Terminal::Mode.raw
+      termisu = Termisu.new(terminal, reader, parser, input_source, resize_source, event_loop)
+      input_source.start(event_loop.output)
+
+      expect_raises(NotImplementedError, "unsupported cbreak") do
+        termisu.with_cbreak_mode { fail "entered rejected mode" }
+      end
+      termisu.current_mode.should eq(Termisu::Terminal::Mode.raw)
+      input_source.stop_count.should eq(1)
+      input_source.running?.should be_true
+      termisu.poll_event(0).should be_nil
+    ensure
+      termisu.try &.close
+      LibC.close(read_fd) if read_fd
+      LibC.close(write_fd) if write_fd
+    end
+
     it "resumes input and preserves the block error when mode diagnostics raise" do
       read_fd, write_fd = create_pipe
       reader = Termisu::Reader.new(read_fd)
