@@ -30,6 +30,46 @@ private def check_reader_completion(setup : String, diagnostic : String) : Nil
 end
 
 describe Termisu::Testing::Terminal do
+  it "rejects nonpositive resize dimensions before changing the PTY or screen" do
+    script = "stty -echo; printf ready; read -r line; printf '\\033[5;17H%s' \"$(stty size)\""
+    Termisu::Testing.terminal("sh", ["-c", script], cols: 20, rows: 5) do |term|
+      term.get_by_text("ready").should be_true
+      [{0, 5}, {20, 0}, {-1, 5}, {20, -1}].each do |cols, rows|
+        expect_raises(ArgumentError) { term.resize(cols, rows) }
+      end
+      {term.cols, term.rows}.should eq({20, 5})
+      term.write("\n")
+      term.locate("5 20").should eq({16, 4})
+      term.find("ready").should eq({0, 0})
+    end
+  end
+
+  it "tracks PTY growth and clips the screen and cursor on shrink" do
+    script = <<-'SH'
+      stty -echo
+      printf 'ready'
+      read -r line
+      printf '\033[2;1H%s\033[8;30HX' "$(stty size)"
+      read -r line
+      printf '\033[3;1H%s' "$(stty size)"
+      SH
+    Termisu::Testing.terminal("sh", ["-c", script], cols: 20, rows: 5) do |term|
+      term.get_by_text("ready").should be_true
+      term.resize(30, 8)
+      term.write("\n")
+      term.locate("X").should eq({29, 7})
+      term.find("8 30").should eq({0, 1})
+      term.row(7).should eq(" " * 29 + "X")
+
+      term.resize(20, 5)
+      term.cursor.should eq({19, 4})
+      term.find("X").should be_nil
+      term.row(0).should eq("ready".ljust(20))
+      term.write("\n")
+      term.locate("5 20").should eq({0, 2})
+    end
+  end
+
   describe "#diagnostics" do
     it "captures a live child's screen without waiting for it to exit" do
       Termisu::Testing.terminal("sh", ["-c", "printf ready; exec sleep 5"]) do |term|
