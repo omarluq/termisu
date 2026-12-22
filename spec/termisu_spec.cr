@@ -184,11 +184,28 @@ end
 
 private class RejectFirstTimerLoop < Termisu::Event::Loop
   @reject = true
+  getter registering = Channel(Nil).new(1)
+  getter resume_disable = Channel(Nil).new
+  @captured = Channel(Nil).new(1)
 
   def add_source(source : Termisu::Event::Source) : self
     if @reject
       @reject = false
+      registering.send(nil)
+      select
+      when @captured.receive
+      when timeout(1.second)
+        raise "disable did not capture the pending timer"
+      end
       raise "timer registration failed"
+    end
+    super
+  end
+
+  def remove_source(source : Termisu::Event::Source) : self
+    unless resume_disable.closed?
+      @captured.send(nil)
+      resume_disable.receive?
     end
     super
   end
@@ -1305,7 +1322,7 @@ describe "Termisu Event::Loop Integration" do
     end
 
     {% for method in [:enable_timer, :enable_system_timer] %}
-      it "allows retry after failed {{method.id}} registration" do
+      it "preserves the retry when a stale disable resumes after failed {{method.id}} registration" do
         read_fd, write_fd = create_pipe
         begin
           reader = Termisu::Reader.new(read_fd)
@@ -1316,11 +1333,23 @@ describe "Termisu Event::Loop Integration" do
             Termisu::Event::Source::Input.new(reader, parser),
             Termisu::Event::Source::Resize.new(-> { {80, 24} }), event_loop
           )
+          disabled = Channel(Nil).new(1)
+          spawn do
+            event_loop.registering.receive
+            termisu.disable_timer
+            disabled.send(nil)
+          end
           expect_raises(Exception, "timer registration failed") { termisu.{{method.id}} }
           termisu.timer_enabled?.should be_false
           event_loop.source_names.should be_empty
 
           termisu.{{method.id}}
+          event_loop.resume_disable.close
+          select
+          when disabled.receive
+          when timeout(1.second)
+            fail "Stale disable did not finish"
+          end
           termisu.timer_enabled?.should be_true
           select
           when tick = event_loop.output.receive
@@ -1331,6 +1360,7 @@ describe "Termisu Event::Loop Integration" do
           termisu.disable_timer
           event_loop.source_names.should be_empty
         ensure
+          event_loop.try(&.resume_disable.close)
           termisu.try(&.close)
           LibC.close(read_fd)
           LibC.close(write_fd)
