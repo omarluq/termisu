@@ -45,7 +45,9 @@ struct Termisu::Color
 
   getter mode : Mode
 
-  # ANSI color index (0-255) for ANSI8 and ANSI256 modes.
+  # Palette index (0–7 for ANSI8, 0–255 for ANSI256), or `-1` for the terminal default.
+  # Unused in RGB mode. ABI 2 represents the default with `TERMISU_COLOR_DEFAULT`
+  # (mode 0), which ignores the index and decodes to `Color.default`.
   getter index : Int32
 
   # RGB components (0-255) for RGB mode.
@@ -60,13 +62,13 @@ struct Termisu::Color
   protected def initialize(@mode : Mode, @index : Int32 = 0, @r : UInt8 = 0_u8, @g : UInt8 = 0_u8, @b : UInt8 = 0_u8)
   end
 
-  # Creates an ANSI-8 basic color (0-7).
+  # Creates an ANSI-8 basic color (0–7), or the terminal default with `-1`.
   def self.ansi8(index : Int32) : Color
     Validator.validate_ansi8(index)
     new(Mode::ANSI8, index: index)
   end
 
-  # Creates an ANSI-256 palette color (0-255).
+  # Creates an ANSI-256 palette color (0–255), or the terminal default with `-1`.
   #
   # Can be called as:
   # - `Color.ansi256(208)` - method style

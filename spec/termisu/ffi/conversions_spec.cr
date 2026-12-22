@@ -25,6 +25,12 @@ describe Termisu::FFI::Conversions do
     end
   end
 
+  it "decodes ABI 2 default mode independently of the palette index" do
+    color = Termisu::FFI::Conversions.color_from_abi(abi_color(0_u8, index: 42))
+    color.should eq(Termisu::Color.default)
+    color.index.should eq(-1)
+  end
+
   it "maps ABI style pointers into Termisu style defaults and explicit colors" do
     fg = abi_color(Termisu::FFI::ColorMode::Rgb.value, r: 10_u8, g: 20_u8, b: 30_u8)
     bg = abi_color(Termisu::FFI::ColorMode::Ansi256.value, index: 201)

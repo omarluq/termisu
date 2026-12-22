@@ -304,6 +304,17 @@ describe Termisu::Color do
   end
 
   describe "Default color handling" do
+    it "accepts -1 in both ANSI modes and loses the sentinel when converted to RGB" do
+      Termisu::Color.ansi8(-1).should eq(Termisu::Color.default)
+      Termisu::Color.default.to_ansi256.should eq(Termisu::Color.ansi256(-1))
+      {Termisu::Color.ansi8(-1), Termisu::Color.ansi256(-1)}.each do |color|
+        color.index.should eq(-1)
+        color.default?.should be_true
+        color.to_rgb.should eq(Termisu::Color.rgb(0, 0, 0))
+        color.to_rgb.default?.should be_false
+      end
+    end
+
     it "identifies default color" do
       Termisu::Color.default.default?.should be_true
       Termisu::Color.red.default?.should be_false
