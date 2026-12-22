@@ -23,6 +23,7 @@ describe("FFI integration", () => {
   it("draws partial batches, delivers ticks and enforces handle lifetime in a PTY", async () => {
     let output = "";
     const child = Bun.spawn([process.execPath, `${import.meta.dir}/live.ts`], {
+      env: { ...process.env, TERM: "xterm-256color" },
       terminal: {
         cols: 80,
         rows: 24,
