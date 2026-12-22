@@ -295,6 +295,13 @@ class Termisu::Event::Source::Input < Termisu::Event::Source
       end
     end
 
+    def hung_up? : Bool
+      pollfd = Termisu::System::Poll::Pollfd.new
+      pollfd.fd = @input_fd
+      poll_descriptors(pointerof(pollfd), Termisu::System::Poll::NfdsT.new(1), 0)
+      (pollfd.revents & Termisu::System::Poll::POLLHUP) != 0
+    end
+
     private def poll_pipe(fd : Int32, events : Int16, timeout_ms : Int32 = -1) : Nil
       pollfd = uninitialized Termisu::System::Poll::Pollfd
       pollfd.fd = fd
@@ -562,7 +569,6 @@ class Termisu::Event::Source::Input < Termisu::Event::Source
     # that arrived later, and does not require descriptor readiness.
     return unless drain_pending_event(output, stop_signal)
 
-    drain_initial_buffer(output, stop_signal)
     readiness_loop(output, stop_signal, lease)
   rescue Channel::ClosedError
     # Channel closed during shutdown - exit gracefully.
@@ -590,6 +596,18 @@ class Termisu::Event::Source::Input < Termisu::Event::Source
     lease : ReadinessLease,
   ) : Nil
     descriptor_closed = false
+    begin
+      drain_initial_buffer(output, stop_signal)
+    rescue error : Termisu::IOError
+      # A retained fragment can hit PTY EIO before the worker publishes HUP.
+      {% if flag?(:win32) %}
+        raise error
+      {% else %}
+        raise error unless error.errno == Errno::EIO && lease.hung_up?
+        descriptor_closed = true
+      {% end %}
+    end
+
     while @running.get
       status = lease.wait(parser_deadline)
       break unless @running.get
