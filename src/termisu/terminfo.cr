@@ -186,7 +186,9 @@ class Termisu::Terminfo
   # key strings can still request REQUIRED_KEYS directly through Parser.
   private def self.load_from_database(term_name : String) : Hash(String, String)
     data = Database.new(term_name).load
-    caps = Parser.parse(data, Capabilities::REQUIRED_FUNCS + ["cvvis"])
+    # Retry without optional cvvis so a bad offset cannot discard valid required capabilities.
+    caps = Parser.parse?(data, Capabilities::REQUIRED_FUNCS + ["cvvis"]) ||
+           Parser.parse(data, Capabilities::REQUIRED_FUNCS)
     # Modern terminals need no delays. Strip them once, before caching or substituting parameters.
     caps.transform_values! { |value| strip_padding(value) }
     Log.debug { "Loaded #{caps.size} capabilities from database" }

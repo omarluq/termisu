@@ -395,6 +395,33 @@ describe Termisu::Terminfo do
       end
     end
 
+    it "loads valid required and optional cursor capabilities together" do
+      data = create_sparse_terminfo_data({"clear" => "custom-clear", "cvvis" => "very-visible"})
+      with_mock_terminfo_database("zterm-valid-cvvis", data) do
+        term = Termisu::Terminfo.new
+        term.clear_screen_seq.should eq("custom-clear")
+        term.blink_cursor_seq.should eq("very-visible")
+      end
+    end
+
+    it "keeps required capabilities when the optional cvvis offset is invalid" do
+      data = create_sparse_terminfo_data({"clear" => "custom-clear$<5>"}, ["cvvis"])
+      with_mock_terminfo_database("zterm-invalid-cvvis", data) do
+        term = Termisu::Terminfo.new
+        term.clear_screen_seq.should eq("custom-clear")
+        term.blink_cursor_seq.should be_empty
+      end
+    end
+
+    it "still falls back to builtins when a required capability offset is invalid" do
+      data = create_sparse_terminfo_data({"clear" => "custom-clear", "cvvis" => "very-visible"}, ["cup"])
+      with_mock_terminfo_database("zterm-invalid-cup", data) do
+        term = Termisu::Terminfo.new
+        term.clear_screen_seq.should eq("\e[H\e[2J")
+        term.blink_cursor_seq.should be_empty
+      end
+    end
+
     it "combines custom database output with function builtins and ignores a malformed key" do
       data = create_sparse_terminfo_data({"clear" => "custom-clear"}, ["kf1"])
 
