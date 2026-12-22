@@ -242,7 +242,7 @@ class Termisu::Terminal::Backend
     {% end %}
   end
 
-  # Closes the terminal backend, disabling raw mode and closing TTY.
+  # Restores saved terminal attributes and closes the TTY.
   def close
     return unless @closed.compare_and_set(false, true)[1]
 
@@ -270,7 +270,11 @@ class Termisu::Terminal::Backend
       {% if flag?(:win32) %}
         restore_console_mode
       {% else %}
-        disable_raw_mode
+        if current_mode && !raw_mode?
+          @termios.restore
+        else
+          disable_raw_mode
+        end
       {% end %}
     rescue ex
       restore_error ||= ex
