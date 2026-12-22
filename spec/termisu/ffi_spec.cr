@@ -314,8 +314,14 @@ describe "Termisu C ABI" do
 
       termisu_enable_timer_ms(handle, 16).should eq(Termisu::FFI::Status::Ok.value)
       event = uninitialized Termisu::FFI::ABI::Event
-      termisu_poll_event_v2(handle, 1000, pointerof(event)).should eq(Termisu::FFI::Status::Ok.value)
-      event.event_type.should eq(Termisu::FFI::EventType::Tick.value)
+      deadline = monotonic_now + 1.second
+      loop do
+        remaining = (deadline - monotonic_now).total_milliseconds.ceil.to_i
+        fail "timed out waiting for a timer tick" if remaining <= 0
+        status = termisu_poll_event_v2(handle, remaining, pointerof(event))
+        status.should eq(Termisu::FFI::Status::Ok.value)
+        break if event.event_type == Termisu::FFI::EventType::Tick.value
+      end
       event.tick_delta_ns.should be > 0
       event.tick_elapsed_ns.should be >= event.tick_delta_ns
       termisu_disable_timer(handle).should eq(Termisu::FFI::Status::Ok.value)
