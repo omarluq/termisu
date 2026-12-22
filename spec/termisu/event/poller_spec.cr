@@ -302,6 +302,22 @@ end
   describe Termisu::Event::Poller::Kqueue do
     poller_shared_tests(Termisu::Event::Poller::Kqueue)
 
+    {true, false}.each do |timed|
+      it "preserves simultaneous one-shot timers after #{timed ? "timed" : "blocking"} wait" do
+        poller = Termisu::Event::Poller::Kqueue.new
+        handles = Array.new(2) { poller.add_timer(5.milliseconds, repeating: false) }
+        sleep 50.milliseconds # Let both timers expire before the first kevent call.
+
+        first = timed ? poller.wait(1.second) : poller.wait
+        second = poller.wait(100.milliseconds)
+        received = [first.try(&.timer_handle), second.try(&.timer_handle)]
+        received.to_set.should eq(handles.to_set)
+        poller.wait(0.seconds).should be_nil
+      ensure
+        poller.try &.close
+      end
+    end
+
     describe "fd registration" do
       it "updates events when registering same fd twice (idempotent)" do
         poller = Termisu::Event::Poller::Kqueue.new
