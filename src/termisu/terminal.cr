@@ -556,6 +556,8 @@ class Termisu::Terminal < Termisu::Renderer
   # terminal.set_mode(Terminal::Mode.cooked)
   # terminal.set_mode(Terminal::Mode.raw)
   # ```
+  #
+  # Keep `set_mode` as a command: it reconfigures the terminal, not just a property.
   # ameba:disable Naming/AccessorMethodName
   def set_mode(mode : Terminal::Mode)
     Log.debug { "Setting mode: #{mode}" }
