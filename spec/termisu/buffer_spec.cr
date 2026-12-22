@@ -1030,6 +1030,23 @@ describe Termisu::Buffer do
       cell.as(Termisu::Cell).grapheme.should eq(" ")
     end
 
+    it "erases the previous frame when shrinking clips a staged wide cell" do
+      buffer = Termisu::Buffer.new(10, 1)
+      renderer = MockRenderer.new
+      buffer.set_cell(8, 0, 'X')
+      buffer.render_to(renderer)
+      renderer.write_calls.should eq(["X"])
+      renderer.write_calls.clear
+      renderer.move_calls.clear
+
+      buffer.set_cell(8, 0, '中').should be_true
+      buffer.resize(9, 1)
+      buffer.render_to(renderer)
+
+      renderer.move_calls.should contain({8, 0})
+      renderer.write_calls.should eq([" "])
+    end
+
     it "removes wide cells at new last column" do
       buffer = Termisu::Buffer.new(10, 2)
       buffer.set_cell(8, 0, '中') # Wide at 8, continuation at 9
