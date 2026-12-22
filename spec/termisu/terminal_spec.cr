@@ -922,6 +922,21 @@ describe Termisu::Terminal do
       end
     end
 
+    it "exposes cvvis without using it to enable cursor blink" do
+      data = create_sparse_terminfo_data({"cvvis" => "very-visible"})
+      with_mock_terminfo_database("zterm-termisu-cvvis", data) do
+        term = Termisu::Terminfo.new
+        term.blink_cursor_seq.should eq("very-visible")
+        terminal = CaptureTerminal.new(terminfo: term)
+        terminal.show_cursor
+        terminal.writes.clear
+        terminal.enable_cursor_blink
+        terminal.writes.should eq(["\e[1 q"])
+      ensure
+        terminal.try &.close
+      end
+    end
+
     describe "#show_cursor" do
       it "shows the cursor" do
         terminal = CaptureTerminal.new

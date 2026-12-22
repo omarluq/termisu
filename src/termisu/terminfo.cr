@@ -186,7 +186,7 @@ class Termisu::Terminfo
   # key strings can still request REQUIRED_KEYS directly through Parser.
   private def self.load_from_database(term_name : String) : Hash(String, String)
     data = Database.new(term_name).load
-    caps = Parser.parse(data, Capabilities::REQUIRED_FUNCS)
+    caps = Parser.parse(data, Capabilities::REQUIRED_FUNCS + ["cvvis"])
     # Modern terminals need no delays. Strip them once, before caching or substituting parameters.
     caps.transform_values! { |value| strip_padding(value) }
     Log.debug { "Loaded #{caps.size} capabilities from database" }
@@ -298,8 +298,8 @@ class Termisu::Terminfo
     @cached_civis || get_cap("civis")
   end
 
-  # Returns escape sequence to make cursor blink/very visible (cvvis).
-  # Uses cached value to avoid hash lookup overhead.
+  # Returns the optional very visible cursor sequence (cvvis). Despite the
+  # historical method name, this does not necessarily enable blinking.
   def blink_cursor_seq : String
     @cached_cvvis || get_cap("cvvis")
   end
