@@ -19,6 +19,18 @@ describe Termisu::Event::Source do
   end
 
   describe "#start" do
+    {% for type in [MockSource, SlowSource] %}
+      it "keeps the original {{type}} worker on a second start" do
+        source = {{type}}.new
+        source.start(Channel(Termisu::Event::Any).new)
+        worker = source.@fiber || fail "source did not start"
+        source.start(Channel(Termisu::Event::Any).new)
+        source.@fiber.should be(worker)
+      ensure
+        source.try &.stop
+      end
+    {% end %}
+
     it "accepts a channel for event output" do
       source = MockSource.new
       channel = Channel(Termisu::Event::Any).new(10)
