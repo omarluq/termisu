@@ -680,12 +680,14 @@ class Termisu::Input::Parser
       return Event::Preedit.new(build_text_from_codepoints(params, text_start, text_end))
     end
 
+    return Event::Key.new(Key::Unknown, modifiers) unless valid_codepoint?(codepoint)
+
     # Prefer the first valid associated-text codepoint for the inserted char.
-    c = first_text_codepoint(params, text_start, text_end) ||
-        (valid_codepoint?(codepoint) ? codepoint.unsafe_chr : nil)
+    primary = codepoint.unsafe_chr
+    c = first_text_codepoint(params, text_start, text_end) || primary
     @protocol_active = true if producing_text?(c)
 
-    key = codepoint_to_key(codepoint)
+    key = codepoint_to_key(primary)
     @dup_guard = c if echoable_text?(c, modifiers)
     Event::Key.new(key, modifiers, char: c)
   end
@@ -719,8 +721,10 @@ class Termisu::Input::Parser
     keycode = parse_decimal(params, key_start, key_end) || 0
 
     modifiers = Modifier.from_xterm_code(mod_code)
-    key = codepoint_to_key(keycode)
-    c = (keycode > 0 && valid_codepoint?(keycode)) ? keycode.unsafe_chr : nil
+    return Event::Key.new(Key::Unknown, modifiers) unless keycode > 0 && valid_codepoint?(keycode)
+
+    c = keycode.unsafe_chr
+    key = codepoint_to_key(c)
 
     if producing_text?(c)
       @protocol_active = true
@@ -829,24 +833,8 @@ class Termisu::Input::Parser
     57387 => Key::F24,
   }
 
-  # Converts a Unicode codepoint to a Key enum value.
-  # Used by enhanced keyboard protocols that send codepoints.
-  private def codepoint_to_key(codepoint : Int32) : Key
-    # Check special keys first via hash lookup
-    if key = KITTY_CODEPOINTS[codepoint]?
-      return key
-    end
-
-    # Try to convert as a character
-    if codepoint > 0 && codepoint <= 0x10FFFF
-      begin
-        Key.from_char(codepoint.chr)
-      rescue
-        Key::Unknown
-      end
-    else
-      Key::Unknown
-    end
+  private def codepoint_to_key(char : Char) : Key
+    KITTY_CODEPOINTS[char.ord]? || Key.from_char(char)
   end
 
   # Parses modifier code from CSI params: "1;2" means modifier code 2.
