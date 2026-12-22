@@ -336,6 +336,33 @@ describe Termisu::Terminfo do
   end
 
   describe "runtime capability composition" do
+    it "ignores vt100 padding before caching static and parameterized output" do
+      data = create_sparse_terminfo_data({
+        "clear" => "\e[H\e[J$<50>",
+        "cup"   => "\e[%i%p1%d;%p2%dH$<5>",
+        "cuf"   => "$<.5*>\e[%p1%d$<2.5/>C$<1*/>$<2/*>",
+      })
+
+      with_mock_terminfo_database("zterm-termisu-padding", data) do
+        term = Termisu::Terminfo.new
+        term.clear_screen_seq.should eq("\e[H\e[J")
+        term.cup_is_standard?.should be_true
+        term.cursor_position_seq(3, 8).should eq("\e[4;9H")
+        term.cursor_forward_seq(3).should eq("\e[3C")
+      end
+    end
+
+    it "preserves literal bytes, malformed padding and markers formed by substitution" do
+      literal = "\x9b$$<>$<.>$<1.>$<1**>$<abc>$<5"
+      data = create_sparse_terminfo_data({"clear" => "$<3>#{literal}", "cuf" => "$<%p1%d>"})
+
+      with_mock_terminfo_database("zterm-termisu-literals", data) do
+        term = Termisu::Terminfo.new
+        term.clear_screen_seq.should eq(literal)
+        term.cursor_forward_seq(5).should eq("$<5>")
+      end
+    end
+
     it "stores only production output capabilities for builtin fallback" do
       original_term = ENV["TERM"]?
 

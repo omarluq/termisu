@@ -187,11 +187,54 @@ class Termisu::Terminfo
   private def self.load_from_database(term_name : String) : Hash(String, String)
     data = Database.new(term_name).load
     caps = Parser.parse(data, Capabilities::REQUIRED_FUNCS)
+    # Modern terminals need no delays. Strip them once, before caching or substituting parameters.
+    caps.transform_values! { |value| strip_padding(value) }
     Log.debug { "Loaded #{caps.size} capabilities from database" }
     caps
   rescue ex
     Log.warn { "Failed to load terminfo database: #{ex.message}" }
     {} of String => String
+  end
+
+  private def self.strip_padding(value : String) : String
+    bytes = value.to_slice
+    start = offset = 0
+    output = nil
+    while marker = value.byte_index("$<", offset)
+      offset = marker + 2
+      next unless finish = padding_end(bytes, offset)
+
+      output ||= String::Builder.new(bytes.size)
+      output.write(bytes[start...marker])
+      start = offset = finish
+    end
+    return value unless output
+
+    output.write(bytes[start..])
+    output.to_s
+  end
+
+  # A delay is an integer or decimal followed by optional * and / in either order.
+  private def self.padding_end(bytes : Bytes, index : Int32) : Int32?
+    start = index
+    while bytes[index]?.try(&.chr.ascii_number?)
+      index += 1
+    end
+    if bytes[index]? == '.'.ord
+      index += 1
+      return unless bytes[index]?.try(&.chr.ascii_number?)
+      while bytes[index]?.try(&.chr.ascii_number?)
+        index += 1
+      end
+    elsif index == start
+      return
+    end
+
+    case bytes[index]?
+    when '*'.ord then index += bytes[index + 1]? == '/'.ord ? 2 : 1
+    when '/'.ord then index += bytes[index + 1]? == '*'.ord ? 2 : 1
+    end
+    index + 1 if bytes[index]? == '>'.ord
   end
 
   # Fills in missing output capabilities with hardcoded fallback values.
