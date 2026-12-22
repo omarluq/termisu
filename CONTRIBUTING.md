@@ -213,8 +213,13 @@ streams, and drains both output pipes concurrently. It enforces a 30-second
 runtime limit and uploads host metadata plus stdout/stderr even when tests fail.
 This explicit test-host allocation is not production auto-attachment behavior.
 
-Full protocol parity (mouse/paste/replies), actual child-process handoff, ConPTY and
-end-to-end rendering remain unqualified. Windows noncanonical echo (`Mode.cbreak`) and
+A separate Windows CI job runs `spec/support/windows/conpty_probe.cr` inside a fresh
+pseudoconsole. Its C host waits for rendered text on the VT output pipe before
+sending keys and resizing from 80×24 to 100×30. The probe checks the resize event,
+renders beyond the original bounds and verifies mode restoration after close.
+
+Full protocol parity (mouse/paste/replies), actual child-process handoff and
+visual fidelity remain unqualified. Windows noncanonical echo (`Mode.cbreak`) and
 generic descriptor polling raise `NotImplementedError`; they are not silently emulated.
 The probe contains no Windows examples on Unix: a Unix run or a cross-target semantic
 check is **not** native Windows validation. A missing attached console is a failure,
