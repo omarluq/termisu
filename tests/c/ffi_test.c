@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -38,7 +39,21 @@ int main(void) {
   assert(termisu_sync_updates(handle) == 1);
   assert(termisu_set_cells(handle, NULL, 0) == TERMISU_STATUS_OK);
   assert(termisu_last_error_length() == 0);
+
+  assert(termisu_enable_timer_ms(handle, 10) == TERMISU_STATUS_OK);
+  int ticks = 0;
+  for (int i = 0; i < 60 && ticks < 2; ++i) {
+    termisu_event_t event;
+    int32_t status = termisu_poll_event(handle, 0, &event);
+    assert(status == TERMISU_STATUS_OK || status == TERMISU_STATUS_TIMEOUT);
+    if (status == TERMISU_STATUS_OK && event.event_type == TERMISU_EVENT_TICK) {
+      ++ticks;
+    }
+    poll(NULL, 0, 5); // Host delay without running the Crystal scheduler.
+  }
+  assert(termisu_disable_timer(handle) == TERMISU_STATUS_OK);
   assert(termisu_destroy(handle) == TERMISU_STATUS_OK);
+  assert(ticks == 2);
 
   termisu_clear_error();
   assert(termisu_destroy(0) == TERMISU_STATUS_INVALID_HANDLE);

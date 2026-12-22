@@ -40,7 +40,12 @@ class Termisu::FFI::Context
   # The ownership lease remains held until close completes all cleanup below.
   def poll_event(timeout_ms : Int32) : Event::Any?
     return nil if @closing.get
-    return @termisu.try_poll_event if timeout_ms == 0
+    if timeout_ms == 0
+      # A native host may never otherwise give event producers a scheduler turn.
+      Fiber.yield if Thread.current == @scheduler_thread
+      return nil if @closing.get
+      return @termisu.try_poll_event
+    end
 
     deadline = timeout_ms < 0 ? nil : monotonic_now + timeout_ms.milliseconds
     loop do
