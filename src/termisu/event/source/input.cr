@@ -679,7 +679,7 @@ class Termisu::Event::Source::Input < Termisu::Event::Source
     drained = 0
 
     while @running.get && drained < MAX_DRAIN_PER_CYCLE
-      event = @parser.poll_event(0)
+      event = @parser.poll_ready_event
       break unless event
 
       unless send_event(output, stop_signal, event)
@@ -699,7 +699,7 @@ class Termisu::Event::Source::Input < Termisu::Event::Source
   # Parser and Reader are private implementation collaborators of this source.
   # Direct ivar access keeps readiness/deadline plumbing out of the public API.
   private def parser_deadline : MonotonicTime?
-    @parser.@paste_deadline
+    @parser.@paste_deadline || @parser.@fragment_deadline
   end
 
   private def parser_buffered_input? : Bool

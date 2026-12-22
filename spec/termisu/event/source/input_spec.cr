@@ -313,6 +313,95 @@ describe Termisu::Event::Source::Input do
     end
   end
 
+  describe "fragmented input" do
+    {
+      {"UTF-8", "\xE2\x82", "\xAC", Termisu::Input::Key::Unknown, '€', false},
+      {"CSI", "\e[", "A", Termisu::Input::Key::Up, nil, false},
+      {"Alt", "\e", "x", Termisu::Input::Key::LowerX, 'x', true},
+      {"Alt UTF-8", "\e\xC3", "\xA9", Termisu::Input::Key::Unknown, 'é', true},
+      {"paste start", "\e[20", "0~", Termisu::Input::Key::PasteStart, nil, false},
+    }.each do |name, prefix, suffix, key, char, alt|
+      it "preserves #{name} across readiness notifications" do
+        read_fd, write_fd = create_pipe
+        begin
+          reader = Termisu::Reader.new(read_fd, 1)
+          parser = Termisu::Input::Parser.new(reader)
+          source = Termisu::Event::Source::Input.new(reader, parser)
+          channel = Channel(Termisu::Event::Any).new(10)
+          source.start(channel)
+          input = "q#{prefix}"
+          LibC.write(write_fd, input.to_unsafe, input.bytesize)
+          receive_input_key(channel).char.should eq('q')
+          select
+          when event = channel.receive
+            fail "fragment emitted #{event} before the suffix arrived"
+          when timeout(10.milliseconds)
+          end
+          reader.available?.should be_false
+          LibC.write(write_fd, suffix.to_unsafe, suffix.bytesize)
+          event = receive_input_key(channel)
+          event.key.should eq(key)
+          event.char.should eq(char)
+          event.alt?.should eq(alt)
+        ensure
+          source.try(&.stop)
+          reader.try(&.close)
+          LibC.close(read_fd)
+          LibC.close(write_fd)
+        end
+      end
+    end
+
+    it "resolves a lone Escape without more input and keeps it event-owned across stop" do
+      read_fd, write_fd = create_pipe
+      begin
+        reader = Termisu::Reader.new(read_fd)
+        parser = Termisu::Input::Parser.new(reader)
+        source = Termisu::Event::Source::Input.new(reader, parser)
+        channel = Channel(Termisu::Event::Any).new(1)
+        source.start(channel)
+        started = monotonic_now
+        LibC.write(write_fd, "q\e".to_unsafe, 2)
+        receive_input_key(channel).char.should eq('q')
+        sleep 5.milliseconds
+        source.stop
+        source.prepare_raw_handoff.should be_false
+        source.start(channel)
+        receive_input_key(channel).key.should eq(Termisu::Input::Key::Escape)
+        (monotonic_now - started).should be >= 40.milliseconds
+        source.stop
+        source.prepare_raw_handoff.should be_true
+      ensure
+        source.try(&.stop)
+        reader.try(&.close)
+        LibC.close(read_fd)
+        LibC.close(write_fd)
+      end
+    end
+
+    it "flushes a truncated UTF-8 character at EOF without another notification" do
+      read_fd, write_fd = create_pipe
+      begin
+        reader = Termisu::Reader.new(read_fd)
+        parser = Termisu::Input::Parser.new(reader)
+        source = Termisu::Event::Source::Input.new(reader, parser)
+        channel = Channel(Termisu::Event::Any).new(1)
+        LibC.write(write_fd, "\xE2\x82".to_unsafe, 2)
+        LibC.close(write_fd)
+        write_fd = -1
+        source.start(channel)
+        receive_input_key(channel).key.should eq(Termisu::Input::Key::Unknown)
+        source.stop
+        source.prepare_raw_handoff.should be_true
+      ensure
+        source.try(&.stop)
+        reader.try(&.close)
+        LibC.close(read_fd)
+        LibC.close(write_fd) if write_fd >= 0
+      end
+    end
+  end
+
   describe "bracketed paste boundaries" do
     paste_start = "\e[200~"
     paste_end = "\e[201~"

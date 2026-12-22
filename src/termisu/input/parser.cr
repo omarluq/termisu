@@ -151,10 +151,13 @@ class Termisu::Input::Parser
   # only thing it changes is how ESC is treated: inside a paste ESC is either the
   # start of the literal end marker or content, never a sequence to interpret.
   @in_paste : Bool = false
-  # Bytes read while checking for the end marker that turned out not to be it.
-  # Bounded by PASTE_END_TAIL.size — the paste body is never accumulated here, so
-  # an arbitrarily large transfer still streams a byte at a time.
-  @pending = Deque(UInt8).new
+  # Replay at most one sequence (the longest prefix is ESC [ < for SGR mouse)
+  # or a paste-end probe, never the paste body.
+  @pending = Deque(UInt8).new(MAX_SEQUENCE_LENGTH + 3)
+  @fragment_deadline : MonotonicTime? = nil
+  @fragment_pos = 0
+  @incomplete = false
+  @replay_only = false
   # When the open end-marker probe gives up, and the current call's budget.
   # Waiting the whole marker window inside one `poll_event` would charge a 16ms
   # render loop a full second on a truncated paste; instead each call waits only
@@ -222,12 +225,46 @@ class Termisu::Input::Parser
     codepoint.unsafe_chr
   end
 
+  # :nodoc:
+  # A readiness notification need not contain a whole key. Parse against a
+  # cursor without committing the bytes until complete or the deadline fires.
+  def poll_ready_event : Event::Any?
+    prepare_poll(0)
+    byte = @pending.shift? || @reader.read_byte(0)
+    return unless byte
+    return parse_byte(byte) if byte < 0xC0 && (byte != 0x1B || @in_paste)
+
+    @pending.unshift(byte)
+    @fragment_pos = 1
+    @incomplete = false
+    deadline = @fragment_deadline
+    @replay_only = !deadline.nil? && monotonic_now >= deadline
+    guard = @dup_guard
+    event = parse_byte(byte)
+    if @incomplete && !@replay_only
+      @dup_guard = guard
+      @fragment_deadline ||= monotonic_now + ESCAPE_TIMEOUT_MS.milliseconds
+      return nil
+    end
+
+    @fragment_deadline = nil
+    @fragment_pos.times { @pending.shift }
+    event
+  rescue error : Termisu::IOError
+    # A PTY hangup can end a fragment with EIO instead of a zero-byte read.
+    @fragment_deadline = monotonic_now if @fragment_pos > 0
+    raise error
+  ensure
+    @fragment_pos = 0
+  end
+
   # Polls for an input event with optional timeout.
   #
   # - `timeout_ms` - Timeout in milliseconds (-1 for blocking)
   #
   # Returns an Event or nil if timeout/no data.
   def poll_event(timeout_ms : Int32 = -1) : Event::Any?
+    @fragment_deadline = nil
     started_at = prepare_poll(timeout_ms)
 
     # Bytes already taken off the fd while probing for an end marker come first,
@@ -441,11 +478,24 @@ class Termisu::Input::Parser
   # deadline. Reader deliberately checks its internal buffer before the timeout,
   # which keeps zero-timeout polling useful for complete, already-buffered input.
   private def read_parse_byte(max_wait_ms : Int32? = nil) : UInt8?
+    return fragment_byte(peek: false) if @fragment_pos > 0
     @pending.shift? || @reader.read_byte(parse_wait_ms(max_wait_ms))
   end
 
   private def peek_parse_byte(max_wait_ms : Int32? = nil) : UInt8?
+    return fragment_byte(peek: true) if @fragment_pos > 0
     @pending.first? || @reader.peek_byte(parse_wait_ms(max_wait_ms))
+  end
+
+  private def fragment_byte(*, peek : Bool) : UInt8?
+    byte = @pending[@fragment_pos]?
+    unless byte || @replay_only || @incomplete
+      byte = peek ? @reader.peek_byte(0) : @reader.read_byte(0)
+      @pending << byte if byte && !peek
+    end
+    @incomplete = true unless byte
+    @fragment_pos += 1 if byte && !peek
+    byte
   end
 
   private def parse_wait_ms(max_wait_ms : Int32?) : Int32
