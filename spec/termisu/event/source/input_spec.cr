@@ -1095,6 +1095,43 @@ describe Termisu::Event::Source::Input do
     end
 
     {% if flag?(:linux) %}
+      it "replays a retained paste probe once and parks after PTY hangup" do
+        master = slave = -1
+        Termisu::Testing::Pty::LibPty.openpty(pointerof(master), pointerof(slave), nil, nil, nil).should eq(0)
+        begin
+          reader = InputReadinessCountingReader.new(master)
+          parser = Termisu::Input::Parser.new(reader)
+          source = Termisu::Event::Source::Input.new(reader, parser)
+          channel = Channel(Termisu::Event::Any).new(5)
+          source.start(channel)
+          input = "\e[200~\e[20"
+          LibC.write(slave, input.to_unsafe, input.bytesize).should eq(input.bytesize)
+          receive_input_key(channel).key.should eq(Termisu::Input::Key::PasteStart)
+          source.stop
+          parser.@paste_deadline.should_not be_nil
+          LibC.close(slave)
+          slave = -1
+          source.start(channel)
+          "\e[20".each_char { |char| receive_input_key(channel).char.should eq(char) }
+          parser.@paste_deadline.should be_nil
+          waits = reader.wait_count.get
+          sleep 20.milliseconds
+          reader.wait_count.get.should be <= waits + 1
+          source.running?.should be_true
+          started = monotonic_now
+          source.stop
+          (monotonic_now - started).should be < 500.milliseconds
+          source.stop_required?.should be_false
+          channel.close
+          channel.receive?.should be_nil
+        ensure
+          source.try(&.stop)
+          reader.try(&.close)
+          LibC.close(master)
+          LibC.close(slave) if slave >= 0
+        end
+      end
+
       it "replays retained Escape once and parks when a PTY hangs up before restart" do
         master = slave = -1
         Termisu::Testing::Pty::LibPty.openpty(pointerof(master), pointerof(slave), nil, nil, nil).should eq(0)

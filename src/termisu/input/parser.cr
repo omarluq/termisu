@@ -163,6 +163,7 @@ class Termisu::Input::Parser
   # render loop a full second on a truncated paste; instead each call waits only
   # what it has, hands the ESC back, and the next call resumes the probe.
   @paste_deadline : MonotonicTime? = nil
+  @replay_paste_escape = false
   # Transient state for the current poll. A zero-timeout poll is explicitly
   # nonblocking, so continuation reads can skip deadline clock work altogether.
   @nonblocking : Bool = false
@@ -404,9 +405,14 @@ class Termisu::Input::Parser
   # a miss every byte taken is handed back in order, so content that merely looks
   # like a marker at first is delivered whole rather than eaten by the probe.
   private def parse_paste_escape : Event::Any?
+    if @replay_paste_escape
+      @replay_paste_escape = false
+      @paste_deadline = nil
+      return Event::Key.new(Key::Escape, char: '\e')
+    end
+
     @paste_deadline ||= monotonic_now + PASTE_END_TIMEOUT_MS.milliseconds
     tail = read_paste_end_tail
-    tail.reverse_each { |b| @pending.unshift(b) }
 
     # Short of a full marker while the window is still open: this call simply ran
     # out of budget. Put the ESC back too and report no event — the next call
@@ -423,6 +429,14 @@ class Termisu::Input::Parser
     PASTE_END_TAIL.size.times { @pending.shift }
     @in_paste = false
     Event::Key.new(Key::PasteEnd)
+  rescue error : Termisu::IOError
+    # Wake the readiness loop for literal replay without reading the failed PTY again.
+    @pending.unshift(0x1B_u8)
+    if error.errno == Errno::EIO
+      @replay_paste_escape = true
+      @paste_deadline = monotonic_now
+    end
+    raise error
   end
 
   # Up to PASTE_END_TAIL.size bytes following an in-paste ESC, drawn from the
@@ -443,6 +457,8 @@ class Termisu::Input::Parser
     end
 
     tail
+  ensure
+    tail.try &.reverse_each { |b| @pending.unshift(b) }
   end
 
   # How long to block for the next marker byte: the shorter of what the caller
