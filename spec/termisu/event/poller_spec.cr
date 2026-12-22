@@ -140,6 +140,27 @@ end
 describe Termisu::Event::Poller::Poll do
   poller_shared_tests(Termisu::Event::Poller::Poll)
 
+  it "samples pipe readiness without blocking at zero timeout" do
+    poller = Termisu::Event::Poller::Poll.new
+    reader, writer = IO.pipe
+    poller.register_fd(reader.fd, Termisu::Event::Poller::FDEvents::Read)
+    writer.print("x")
+    writer.flush
+
+    result = poller.wait(0.nanoseconds) || fail "Expected a readable pipe"
+    result.fd_readable?.should be_true
+    result.fd.should eq(reader.fd)
+    reader.read_byte.should eq('x'.ord)
+
+    start = monotonic_now
+    poller.wait(0.nanoseconds).should be_nil
+    (monotonic_now - start).should be < 100.milliseconds
+  ensure
+    poller.try(&.close)
+    reader.try(&.close)
+    writer.try(&.close)
+  end
+
   describe "timer precision" do
     it "fires within reasonable tolerance" do
       poller = Termisu::Event::Poller::Poll.new
