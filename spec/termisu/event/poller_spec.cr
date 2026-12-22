@@ -137,6 +137,18 @@ describe Termisu::Event::Poller do
 end
 
 # Test the Poll fallback (always available)
+private class CappedWaitPoll < Termisu::Event::Poller::Poll
+  getter timeouts = [] of Int32
+
+  private def poll_with_eintr(timeout_ms : Int32) : Int32
+    @timeouts << timeout_ms
+    # Simulate the first capped wait expiring without sleeping for 25 days.
+    return 0 if @timeouts.size == 1
+    raise "Expected readiness on the second poll" if @timeouts.size > 2
+    super(0)
+  end
+end
+
 describe Termisu::Event::Poller::Poll do
   poller_shared_tests(Termisu::Event::Poller::Poll)
 
@@ -144,6 +156,7 @@ describe Termisu::Event::Poller::Poll do
     poller = Termisu::Event::Poller::Poll.new
     reader, writer = IO.pipe
     poller.register_fd(reader.fd, Termisu::Event::Poller::FDEvents::Read)
+    poller.add_timer(30.days)
     writer.print("x")
     writer.flush
 
@@ -159,6 +172,33 @@ describe Termisu::Event::Poller::Poll do
     poller.try(&.close)
     reader.try(&.close)
     writer.try(&.close)
+  end
+
+  it "continues a 30-day wait after a capped poll expires" do
+    poller = CappedWaitPoll.new
+    reader, writer = IO.pipe
+    poller.register_fd(reader.fd, Termisu::Event::Poller::FDEvents::Read)
+    writer.print("x")
+    writer.flush
+
+    result = poller.wait(30.days) || fail "Returned before the user deadline"
+    result.fd.should eq(reader.fd)
+    poller.timeouts.should eq([Int32::MAX, Int32::MAX])
+  ensure
+    poller.try(&.close)
+    reader.try(&.close)
+    writer.try(&.close)
+  end
+
+  it "delivers the earlier timer during a 30-day wait" do
+    poller = Termisu::Event::Poller::Poll.new
+    soon = poller.add_timer(10.milliseconds, repeating: false)
+    result = poller.wait(30.days) || fail "Expected the short timer"
+    result.timer_handle.should eq(soon)
+    poller.add_timer(30.days)
+    poller.wait(1.millisecond).should be_nil
+  ensure
+    poller.try(&.close)
   end
 
   describe "timer precision" do
