@@ -80,7 +80,8 @@ describe Termisu::Testing::Screen do
     s.feed("\e[2K")
     s.row_text(0).rstrip.should eq("")
 
-    s.feed("\e[3;1Xhello") # write somewhere then clear all
+    s.feed("\e[3;1Hhello")
+    s.row_text(2).rstrip.should eq("hello")
     s.feed("\e[2J")
     s.row_text(2).rstrip.should eq("")
   end
