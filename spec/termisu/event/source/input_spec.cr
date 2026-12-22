@@ -31,9 +31,11 @@ private class RetainedFragmentParser < Termisu::Input::Parser
 
   def poll_ready_event : Termisu::Event::Any?
     event = super
-    if @fragment_deadline && !@retained.closed?
-      # Hold the first incomplete fragment across scheduler delays, not across EIO.
-      @fragment_deadline = monotonic_now + 1.hour
+    if !@retained.closed? && (@fragment_deadline || @paste_deadline)
+      # Hold only the first incomplete probe; let EIO expire it normally on restart.
+      deadline = monotonic_now + 1.hour
+      @fragment_deadline = deadline if @fragment_deadline
+      @paste_deadline = deadline if @paste_deadline
       @retained.close
     end
     event
@@ -1128,20 +1130,23 @@ describe Termisu::Event::Source::Input do
         Termisu::Testing::Pty::LibPty.openpty(pointerof(master), pointerof(slave), nil, nil, nil).should eq(0)
         begin
           reader = InputReadinessCountingReader.new(master)
-          parser = Termisu::Input::Parser.new(reader)
+          parser = RetainedFragmentParser.new(reader)
           source = Termisu::Event::Source::Input.new(reader, parser)
           channel = Channel(Termisu::Event::Any).new(5)
           source.start(channel)
           input = "\e[200~\e[20"
           LibC.write(slave, input.to_unsafe, input.bytesize).should eq(input.bytesize)
           receive_input_key(channel).key.should eq(Termisu::Input::Key::PasteStart)
+          parser.wait_for_fragment
           source.stop
           parser.@paste_deadline.should_not be_nil
+          parser.@pending.to_a.should eq("\e[20".to_slice.to_a)
           LibC.close(slave)
           slave = -1
           source.start(channel)
           "\e[20".each_char { |char| receive_input_key(channel).char.should eq(char) }
           parser.@paste_deadline.should be_nil
+          parser.@fragment_deadline.should be_nil
           waits = reader.wait_count.get
           sleep 20.milliseconds
           reader.wait_count.get.should be <= waits + 1
