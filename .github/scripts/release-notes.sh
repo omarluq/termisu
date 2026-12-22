@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-fail() { printf '%s\n' "$1" >&2; exit 1; }
+fail() {
+	printf '%s\n' "$1" >&2
+	exit 1
+}
 
 [[ $# == 1 ]] || fail 'Usage: bash .github/scripts/release-notes.sh vMAJOR.MINOR.PATCH'
 [[ $(git rev-parse --is-shallow-repository) == false ]] || fail 'Use a full checkout with tags.'
