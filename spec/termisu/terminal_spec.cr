@@ -1101,6 +1101,25 @@ describe Termisu::Terminal do
         terminal.try &.close
       end
 
+      [true, false].each do |enabled|
+        it "balances Kitty pushes and pops across preserved scopes and close (enabled: #{enabled})" do
+          terminal = FailingExitFlushTerminal.new
+          terminal.enable_enhanced_keyboard if enabled
+          2.times do
+            terminal.with_cooked_mode(preserve_screen: true) do
+              terminal.with_password_mode(preserve_screen: true) { }
+            end
+          end
+          terminal.enhanced_keyboard?.should eq(enabled)
+          terminal.close
+
+          stack = terminal.writes.select { |write| write == "\e[>17u" || write == "\e[<u" }
+          stack.should eq(enabled ? ["\e[>17u", "\e[<u"] : [] of String)
+        ensure
+          terminal.try &.close
+        end
+      end
+
       it "reapplies enhanced keyboard state after with_mode restore with one consolidated flush" do
         terminal = CaptureTerminal.new
         terminal.enable_enhanced_keyboard
@@ -1109,7 +1128,7 @@ describe Termisu::Terminal do
         terminal.with_mode(Termisu::Terminal::Mode.cooked, preserve_screen: true) { }
 
         terminal.enhanced_keyboard?.should be_true
-        terminal.output.should contain(Termisu::Terminal::KITTY_KEYBOARD_ENABLE)
+        terminal.output.should contain("\e[=17u")
         terminal.output.should contain(Termisu::Terminal::MODIFY_OTHER_KEYS_ENABLE)
         terminal.captured_flush_count.should eq 1
       ensure
@@ -1183,8 +1202,7 @@ describe Termisu::Terminal do
       end
 
       # Backward compatibility: mode 2004 must be invisible to every caller
-      # that never asked for it, unlike the mouse and keyboard states which are
-      # re-asserted unconditionally.
+      # that never asked for it.
       it "never touches the mode for a caller that did not enable it" do
         terminal = CaptureTerminal.new
         terminal.enable_mouse
