@@ -75,6 +75,7 @@ class Termisu::Buffer
   end
 
   # Sets a cell at the specified position in the back buffer.
+  # Invalid UTF-8 is replaced with U+FFFD before checking for a single grapheme.
   #
   # Parameters:
   # - x: Column position (0-based)
@@ -102,6 +103,7 @@ class Termisu::Buffer
     style_key = Cell.style_key(fg, bg, attr)
     return true if current_cell_matches?(index, grapheme, style_key)
 
+    grapheme = grapheme.scrub unless grapheme.ascii_only?
     return false unless single_grapheme?(grapheme)
     return false if control_char?(grapheme[0])
 
@@ -426,8 +428,6 @@ class Termisu::Buffer
   # Fast path: a single ASCII byte is always exactly one grapheme cluster,
   # so skip the full segmentation walk (Char::Reader + property binary
   # searches) that String#grapheme_size performs even for 1-char strings.
-  # Single bytes >= 0x80 (invalid UTF-8) intentionally fall through to
-  # grapheme_size to preserve existing replacement-character acceptance.
   private def single_grapheme?(grapheme : String) : Bool
     return true if grapheme.bytesize == 1 && grapheme.to_unsafe[0] < 0x80
     grapheme.grapheme_size == 1
