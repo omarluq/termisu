@@ -1066,9 +1066,10 @@ class Termisu
   # the LF into a second CR — one pasted line break then looks identical to two
   # deliberate Enters, so no inspection of the content can separate them.
   #
-  # The events between the markers are unchanged: a pasted CR is still
-  # `Key::Enter` with `char == '\r'`, an LF still `char == '\n'`. Bracketing
-  # tells you where the paste is; interpreting its bytes is up to you.
+  # Termisu delivers key events, not raw bytes. CR and LF are `Key::Enter`
+  # with `char` set to '\r' and '\n' respectively. Other controls retain their
+  # usual key mappings (e.g. Ctrl+C); ESC outside the end marker is literal.
+  # Handle pasted keys as content before checking application shortcuts.
   #
   # Note: terminals that don't implement mode 2004 ignore the request, and no
   # markers ever arrive — the same behavior as leaving it disabled.

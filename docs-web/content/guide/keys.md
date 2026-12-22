@@ -33,6 +33,24 @@ The control bytes `0x1C` to `0x1F` are reported as `backslash`, `right_bracket`,
 Many terminals send the same bytes for Ctrl+4 to Ctrl+7 and Ctrl+/, so legacy
 input cannot tell those apart.
 
+## Bracketed paste
+
+Call `termisu.enable_bracketed_paste` and track `event.key.paste_start?` and
+`event.key.paste_end?` on terminals that support it. Between those markers,
+handle content **before** checking shortcuts. For example, a pasted `0x03`
+can match `event.ctrl_c?`; it should not quit your application.
+
+Termisu delivers key events, not a byte-for-byte copy. Decide which controls
+to insert, normalize or discard rather than blindly appending `event.char`:
+
+- NUL maps to Ctrl+Space. `0x01`–`0x1A` map to Ctrl+letters except for the
+  special keys below. `0x1C`–`0x1F` retain the Ctrl+symbol mappings above.
+- BS (`0x08`) and DEL (`0x7F`) both become Backspace. Tab remains Tab.
+- CR and LF each produce Enter with `char` set to `\r` and `\n` respectively.
+  You can collapse CRLF into one newline when inserting text.
+- ESC produces Escape with `char` set to `\e`, not an Alt prefix or a cursor
+  command. Only the exact `\e[201~` sequence ends the paste.
+
 ## Common Helpers
 
 ```crystal

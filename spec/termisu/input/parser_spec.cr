@@ -579,6 +579,24 @@ describe Termisu::Input::Parser do
         parse_sequence(paste_start).should_not eq(parse_sequence(paste_end))
       end
 
+      it "keeps typed C0 and DEL key mappings inside a paste except for literal Escape" do
+        controls = Bytes.new(32, &.to_u8) + Bytes[0x7F]
+        events = parse_events(paste_start + controls + paste_end, controls.size + 2)
+        events.first.as(Termisu::Event::Key).key.paste_start?.should be_true
+        controls.each_with_index do |byte, index|
+          key = events[index + 1].as(Termisu::Event::Key)
+          if byte == 0x1B
+            key.key.escape?.should be_true
+            key.char.should eq('\e')
+            key.modifiers.should eq(Termisu::Input::Modifier::None)
+          else
+            typed = parse_sequence(Bytes[byte]).as(Termisu::Event::Key)
+            {key.key, key.modifiers, key.char}.should eq({typed.key, typed.modifiers, typed.char})
+          end
+        end
+        events.last.as(Termisu::Event::Key).key.paste_end?.should be_true
+      end
+
       # The whole point of bracketing: the terminal stops translating line
       # endings inside a paste, and termisu must not re-introduce a
       # translation of its own. A pasted CRLF stays two events carrying the
