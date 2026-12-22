@@ -123,6 +123,20 @@ describe Termisu::Event::Loop do
       loop.stop
     end
 
+    it "rolls back failed dynamic startup without masking the error or stopping peers" do
+      peer = MockSource.new("peer")
+      loop = Termisu::Event::Loop.new.add_source(peer).start
+      failed = FaultInjectingSource.new("failed", "startup failed", "cleanup failed")
+      expect_raises(Exception, "startup failed") { loop.add_source(failed) }
+      failed.calls.should eq(["start", "stop"])
+      failed.running?.should be_false
+      loop.source_names.should eq(["peer"])
+      peer.running?.should be_true
+      loop.output.closed?.should be_false
+    ensure
+      loop.try(&.stop)
+    end
+
     it "does not start source when loop is not running" do
       loop = Termisu::Event::Loop.new
       source = MockSource.new("early-adder")

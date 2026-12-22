@@ -630,11 +630,8 @@ class Termisu
   def enable_timer(interval : Time::Span = 16.milliseconds) : self
     return self if @timer_source
 
-    timer = Event::Source::Timer.new(interval)
-    @timer_source = timer
-    @event_loop.add_source(timer)
-
-    Log.debug { "Timer enabled with interval: #{interval}" }
+    register_timer(Event::Source::Timer.new(interval))
+    lifecycle_log { Log.debug { "Timer enabled with interval: #{interval}" } }
 
     self
   end
@@ -674,13 +671,19 @@ class Termisu
   def enable_system_timer(interval : Time::Span = 16.milliseconds) : self
     return self if @timer_source
 
-    timer = Event::Source::SystemTimer.new(interval)
-    @timer_source = timer
-    @event_loop.add_source(timer)
-
-    Log.debug { "SystemTimer enabled with interval: #{interval}" }
+    register_timer(Event::Source::SystemTimer.new(interval))
+    lifecycle_log { Log.debug { "SystemTimer enabled with interval: #{interval}" } }
 
     self
+  end
+
+  private def register_timer(timer : Event::Source::Timer | Event::Source::SystemTimer) : Nil
+    # Reserve the slot before system timer startup can yield.
+    @timer_source = timer
+    @event_loop.add_source(timer)
+  rescue error
+    @timer_source = nil if @timer_source.same?(timer)
+    raise error
   end
 
   # Disables the timer source.
