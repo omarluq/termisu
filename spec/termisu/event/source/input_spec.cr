@@ -1,6 +1,10 @@
 require "socket"
 require "../../../spec_helper"
 
+{% if flag?(:linux) %}
+  require "../../../../src/termisu/testing/pty"
+{% end %}
+
 private def input_readiness_descriptors(source : Termisu::Event::Source::Input) : Array(Int32)
   lease = source.@lease || fail "input readiness lease not created"
   [
@@ -19,6 +23,20 @@ private def receive_input_key(channel : Channel(Termisu::Event::Any),
     event.as(Termisu::Event::Key)
   when timeout(wait)
     fail "Timeout waiting for input key event"
+  end
+end
+
+private class FailingStartupInput < Termisu::Event::Source::Input
+  getter errors = Channel(Termisu::IOError).new(1)
+
+  private def drain_initial_buffer(output : Channel(Termisu::Event::Any), stop_signal : Channel(Nil)) : Nil
+    raise Termisu::IOError.read_failed(Errno::EIO)
+  end
+
+  private def run_loop(output : Channel(Termisu::Event::Any), stop_signal : Channel(Nil), lease : ReadinessLease) : Nil
+    super
+  rescue error : Termisu::IOError
+    @errors.send(error)
   end
 end
 
@@ -1055,6 +1073,65 @@ describe Termisu::Event::Source::Input do
         right.close
       end
     end
+
+    it "propagates startup EIO without a hangup" do
+      read_fd, write_fd = create_pipe
+      begin
+        reader = Termisu::Reader.new(read_fd)
+        source = FailingStartupInput.new(reader, Termisu::Input::Parser.new(reader))
+        source.start(Channel(Termisu::Event::Any).new(1))
+        select
+        when error = source.errors.receive
+          error.errno.should eq(Errno::EIO)
+        when timeout(500.milliseconds)
+          fail "startup EIO was swallowed"
+        end
+      ensure
+        source.try(&.stop)
+        reader.try(&.close)
+        LibC.close(read_fd)
+        LibC.close(write_fd)
+      end
+    end
+
+    {% if flag?(:linux) %}
+      it "replays retained Escape once and parks when a PTY hangs up before restart" do
+        master = slave = -1
+        Termisu::Testing::Pty::LibPty.openpty(pointerof(master), pointerof(slave), nil, nil, nil).should eq(0)
+        begin
+          reader = InputReadinessCountingReader.new(master)
+          parser = Termisu::Input::Parser.new(reader)
+          source = Termisu::Event::Source::Input.new(reader, parser)
+          channel = Channel(Termisu::Event::Any).new(2)
+          source.start(channel)
+          LibC.write(slave, "q\e".to_unsafe, 2).should eq(2)
+          receive_input_key(channel).char.should eq('q')
+          source.stop
+          deadline = parser.@fragment_deadline || fail "Escape was not retained"
+          LibC.close(slave)
+          slave = -1
+          monotonic_now.should be < deadline
+          source.start(channel)
+          receive_input_key(channel).key.should eq(Termisu::Input::Key::Escape)
+          waits = reader.wait_count.get
+          # The worker may still publish its one HUP after deadline replay.
+          sleep 20.milliseconds
+          reader.wait_count.get.should be <= waits + 1
+          source.running?.should be_true
+          started = monotonic_now
+          source.stop
+          (monotonic_now - started).should be < 500.milliseconds
+          source.stop_required?.should be_false
+          channel.close
+          channel.receive?.should be_nil
+        ensure
+          source.try(&.stop)
+          reader.try(&.close)
+          LibC.close(master)
+          LibC.close(slave) if slave >= 0
+        end
+      end
+    {% end %}
 
     it "delivers trailing bytes in order and parks after HUP" do
       read_fd, write_fd = create_pipe
