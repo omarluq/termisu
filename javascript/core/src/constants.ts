@@ -24,7 +24,7 @@ export enum ColorMode {
   Rgb = 3,
 }
 
-export const ABI_VERSION = 1;
+export const ABI_VERSION = 2;
 
 // Matches include/termisu/ffi.h (validated at load-time via layout signature)
 export const STRUCT = {

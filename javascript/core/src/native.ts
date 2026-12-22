@@ -37,7 +37,7 @@ const SYMBOLS = {
   termisu_mouse_enabled: { args: ["u64"], returns: "u8" },
   termisu_enhanced_keyboard: { args: ["u64"], returns: "u8" },
   termisu_bracketed_paste: { args: ["u64"], returns: "u8" },
-  termisu_poll_event: { args: ["u64", "i32", "ptr"], returns: "i32" },
+  termisu_poll_event_v2: { args: ["u64", "i32", "ptr"], returns: "i32" },
 
   termisu_last_error_length: { args: [], returns: "u64" },
   termisu_last_error_copy: { args: ["ptr", "u64"], returns: "u64" },
@@ -139,7 +139,14 @@ export function loadNative(explicitPath?: string): NativeLibrary {
   if (cached) return cached;
 
   const loaded = dlopen(path, SYMBOLS);
-  validateNativeLayout(path, loaded.symbols as unknown as SymbolMap);
+  // SAFETY: dlopen binds every entry in SYMBOLS; SymbolMap erases their individual numeric signatures.
+  const symbols = loaded.symbols as unknown as SymbolMap;
+  try {
+    validateNativeLayout(path, symbols);
+  } catch (error) {
+    loaded.close();
+    throw error;
+  }
 
   const close = () => {
     loaded.close();
@@ -147,7 +154,7 @@ export function loadNative(explicitPath?: string): NativeLibrary {
   };
 
   const native: NativeLibrary = {
-    symbols: loaded.symbols as unknown as SymbolMap,
+    symbols,
     close,
     path,
   };

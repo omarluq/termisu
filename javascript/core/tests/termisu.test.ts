@@ -92,7 +92,7 @@ function buildMockTermisu(
     termisu_mouse_enabled: () => 1,
     termisu_enhanced_keyboard: () => 0,
     termisu_bracketed_paste: () => 1,
-    termisu_poll_event: () => Status.Ok,
+    termisu_poll_event_v2: () => Status.Ok,
     termisu_last_error_length: () => 0n,
     termisu_last_error_copy: () => 0n,
     termisu_clear_error: () => undefined,
@@ -330,7 +330,7 @@ describe("Termisu wrapper behavior", () => {
 
   it("returns null for timeout and none events in pollEvent", () => {
     const timeout = buildMockTermisu({
-      termisu_poll_event: () => Status.Timeout,
+      termisu_poll_event_v2: () => Status.Timeout,
     }).termisu;
     expect(timeout.pollEvent(0)).toBeNull();
 

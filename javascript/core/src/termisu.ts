@@ -229,7 +229,7 @@ export class Termisu {
 
     const scratch = this.ensureEventScratch();
     const status = asNumber(
-      this.native.symbols.termisu_poll_event(this.handle, timeoutMs, scratch.pointer) as
+      this.native.symbols.termisu_poll_event_v2(this.handle, timeoutMs, scratch.pointer) as
         | number
         | bigint
     );
@@ -238,7 +238,7 @@ export class Termisu {
       return null;
     }
 
-    this.assertStatus(status, "termisu_poll_event");
+    this.assertStatus(status, "termisu_poll_event_v2");
     const event = readEventFrom(scratch.view);
     return event.type === EventType.None ? null : event;
   }
