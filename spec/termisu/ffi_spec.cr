@@ -313,6 +313,11 @@ describe "Termisu C ABI" do
       termisu_error_message.should contain("Invalid Unicode codepoint")
 
       termisu_enable_timer_ms(handle, 16).should eq(Termisu::FFI::Status::Ok.value)
+      event = uninitialized Termisu::FFI::ABI::Event
+      termisu_poll_event_v2(handle, 1000, pointerof(event)).should eq(Termisu::FFI::Status::Ok.value)
+      event.event_type.should eq(Termisu::FFI::EventType::Tick.value)
+      event.tick_delta_ns.should be > 0
+      event.tick_elapsed_ns.should be >= event.tick_delta_ns
       termisu_disable_timer(handle).should eq(Termisu::FFI::Status::Ok.value)
       termisu_enable_system_timer_ms(handle, 16).should eq(Termisu::FFI::Status::Ok.value)
       termisu_disable_timer(handle).should eq(Termisu::FFI::Status::Ok.value)
@@ -342,11 +347,6 @@ describe "Termisu C ABI" do
       termisu_bracketed_paste(handle).should eq(1_u8)
       termisu_disable_bracketed_paste(handle).should eq(Termisu::FFI::Status::Ok.value)
       termisu_bracketed_paste(handle).should eq(0_u8)
-
-      event = uninitialized Termisu::FFI::ABI::Event
-      poll_status = termisu_poll_event_v2(handle, 0, pointerof(event))
-      valid_poll = [Termisu::FFI::Status::Ok.value, Termisu::FFI::Status::Timeout.value]
-      valid_poll.should contain(poll_status)
     ensure
       termisu_destroy(handle)
     end
@@ -367,10 +367,11 @@ describe "Termisu C ABI" do
     end
   end
 
-  it "closes and destroys handles idempotently" do
+  it "allows repeated close but rejects a second destroy" do
     handle = termisu_create(1_u8)
     handle.should_not eq(0_u64)
 
+    termisu_close(handle).should eq(Termisu::FFI::Status::Ok.value)
     termisu_close(handle).should eq(Termisu::FFI::Status::Ok.value)
     size = uninitialized Termisu::FFI::ABI::Size
     termisu_size(handle, pointerof(size)).should eq(Termisu::FFI::Status::InvalidHandle.value)
