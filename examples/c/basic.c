@@ -29,7 +29,11 @@ static int32_t check_status(int32_t status) {
 }
 
 int main(void) {
-  printf("Termisu C ABI version: %u\n", termisu_abi_version());
+  uint32_t version = termisu_abi_version();
+  if (version != TERMISU_FFI_VERSION) {
+    fprintf(stderr, "Expected Termisu ABI %u, got %u\n", TERMISU_FFI_VERSION, version);
+    return 1;
+  }
 
   termisu_handle_t handle = termisu_create(1);
   if (handle == 0) {
