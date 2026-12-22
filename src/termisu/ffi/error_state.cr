@@ -22,7 +22,7 @@ module Termisu::FFI::ErrorState
     # Host pthreads need not be Crystal threads. TLS isn't a GC root, so store
     # length-prefixed native bytes and let pthreads free them on thread exit.
     KEY = begin
-      result = LibC.pthread_key_create(out key, ->LibC.free(Void*))
+      result = LibC.pthread_key_create(out key, ->(data : Void*) { LibC.free(data) })
       raise RuntimeError.from_os_error("pthread_key_create", Errno.new(result)) unless result == 0
       key
     end
