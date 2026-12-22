@@ -27,7 +27,7 @@ module Termisu::Testing
     @pty : Pty
     # Shared with the reader fiber (start_reader); access is synchronized.
     @started = Atomic(Bool).new(false)
-    @exited = Atomic(Bool).new(false)
+    @reader_finished = Atomic(Bool).new(false)
     @state_lock = Mutex.new
     @last_activity : MonotonicTime
     @reader_error : Exception? = nil
@@ -171,7 +171,17 @@ module Termisu::Testing
 
     # Whether the program has exited.
     def exited? : Bool
-      @exited.get
+      @pty.exited?
+    end
+
+    # Returns nil on timeout. Output can still be draining after process exit.
+    def wait_for_exit(timeout : Time::Span = 3.seconds) : Process::Status?
+      @pty.wait_for_exit(timeout)
+    end
+
+    # EOF or a reader failure can precede process exit.
+    def reader_finished? : Bool
+      @reader_finished.get
     end
 
     # Captures failure-time state without waiting for output or child shutdown.
@@ -180,7 +190,7 @@ module Termisu::Testing
       @state_lock.synchronize do
         String.build do |io|
           io << "child_pid=#{@pty.process.pid} child_terminated=#{terminated}\n"
-          io << "reader_finished=#{@exited.get} reader_error="
+          io << "reader_finished=#{@reader_finished.get} reader_error="
           io << (@reader_error.try(&.inspect_with_backtrace) || "none") << '\n'
           io << "output_idle_ms=#{(monotonic_now - @last_activity).total_milliseconds.round(1)}\n"
           io << "Screen:\n" << @screen
@@ -220,7 +230,7 @@ module Termisu::Testing
       rescue error
         @state_lock.synchronize { @reader_error = error }
       ensure
-        @exited.set(true)
+        @reader_finished.set(true)
       end
     end
   end

@@ -89,17 +89,24 @@ describe "Animation example (e2e)" do
 
   describe "exit handling" do
     it "exits on 'q'" do
-      with_animation(&.write("q"))
+      with_animation do |term|
+        term.write("q")
+        term.wait_for_exit.try(&.success?).should be_true
+      end
     end
 
     it "exits on ESC" do
-      with_animation(&.key(:esc))
+      with_animation do |term|
+        term.key(:esc)
+        term.wait_for_exit.try(&.success?).should be_true
+      end
     end
 
     it "keeps running on an unrelated key" do
       with_animation do |term|
         term.write("x")
         term.get_by_text(/Q=quit/).should be_true
+        term.wait_for_exit(150.milliseconds).should be_nil
       end
     end
   end

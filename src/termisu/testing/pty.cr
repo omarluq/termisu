@@ -60,6 +60,9 @@ module Termisu::Testing
       # child's stdin/stdout/stderr. If spawning fails, close both PTY fds so
       # they don't leak, then re-raise.
       @process = begin
+        # Only the stdio duplicates should survive exec; extra slave fds hide EOF.
+        @master.close_on_exec = true
+        slave.close_on_exec = true
         Process.new(
           self.class.ctty_exec_path,
           [command] + args,
@@ -116,7 +119,13 @@ module Termisu::Testing
       @status || raise "Missing PTY child status"
     end
 
-    private def wait_for_exit(timeout : Time::Span) : Process::Status?
+    def exited? : Bool
+      @finished.closed? && !@status.nil?
+    end
+
+    # Returns the cached child status, or nil if the deadline expires.
+    def wait_for_exit(timeout : Time::Span) : Process::Status?
+      return status if @finished.closed?
       select
       when @finished.receive?
         status
