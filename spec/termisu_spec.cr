@@ -961,6 +961,25 @@ describe Termisu do
     end
   end
 
+  it "writes equivalent positional and named cells through every set_cell layer" do
+    termisu = Termisu.new(sync_updates: false)
+    terminal = termisu.@terminal
+    terminal.resize(5, 3)
+
+    {terminal.@buffer, terminal, termisu}.each_with_index do |writer, y|
+      writer.set_cell(0, y, "A").should be_true
+      writer.set_cell(1, y, 'A').should be_true
+      writer.set_cell(2, y, grapheme: "A").should be_true
+      writer.set_cell(3, y, ch: 'A').should be_true
+      4.times { |x| terminal.get_cell(x, y).should eq(Termisu::Cell.new("A")) }
+
+      writer.set_cell(4, y, grapheme: "e\u0301").should be_true
+      terminal.get_cell(4, y).should eq(Termisu::Cell.new("e\u0301"))
+    end
+  ensure
+    termisu.try &.close
+  end
+
   describe "resize event handling" do
     it "preserves the cached size when a resize event is rejected" do
       termisu = Termisu.new(sync_updates: false)
