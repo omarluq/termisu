@@ -165,7 +165,6 @@ private class LifecycleTerminal < CaptureTerminal
 
   def close
     super
-    @backend.close
     raise "terminal cleanup failed" if self.class.fail_close?
   end
 end
@@ -962,9 +961,13 @@ describe Termisu do
   end
 
   it "writes equivalent positional and named cells through every set_cell layer" do
-    termisu = Termisu.new(sync_updates: false)
-    terminal = termisu.@terminal
-    terminal.resize(5, 3)
+    read_fd, write_fd = create_pipe
+    reader = Termisu::Reader.new(read_fd)
+    parser = Termisu::Input::Parser.new(reader)
+    input_source = PausableInputSource.new(reader, parser)
+    terminal = CaptureTerminal.new(sync_updates: false)
+    resize_source = Termisu::Event::Source::Resize.new(-> { terminal.size })
+    termisu = Termisu.new(terminal, reader, parser, input_source, resize_source, Termisu::Event::Loop.new)
 
     {terminal.@buffer, terminal, termisu}.each_with_index do |writer, y|
       writer.set_cell(0, y, "A").should be_true
@@ -978,6 +981,8 @@ describe Termisu do
     end
   ensure
     termisu.try &.close
+    LibC.close(read_fd) if read_fd
+    LibC.close(write_fd) if write_fd
   end
 
   describe "resize event handling" do
