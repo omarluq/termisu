@@ -159,6 +159,43 @@ describe "Terminal#apply_sgr (combined SGR emission)" do
     terminal.try &.close
   end
 
+  it "restores a buffered foreground after a direct change without repeating it next frame" do
+    terminal = CaptureTerminal.new(sync_updates: false)
+    terminal.render
+    terminal.set_cell(0, 0, 'A', fg: Termisu::Color.red)
+    terminal.render
+    terminal.foreground = Termisu::Color.blue
+    terminal.clear_captured
+
+    terminal.set_cell(0, 0, 'B', fg: Termisu::Color.red)
+    terminal.render
+    terminal.output.should contain("\e[31mB")
+
+    terminal.clear_captured
+    terminal.set_cell(0, 0, 'C', fg: Termisu::Color.red)
+    terminal.render
+    terminal.writes.should contain("C")
+    terminal.output.should_not match(/\e\[[0-9;]*m/)
+  ensure
+    terminal.try &.close
+  end
+
+  it "removes direct attributes and restores the buffered background" do
+    terminal = CaptureTerminal.new(sync_updates: false)
+    terminal.render
+    terminal.set_cell(0, 0, 'A', bg: Termisu::Color.blue)
+    terminal.render
+    terminal.background = Termisu::Color.red
+    terminal.enable_bold
+    terminal.clear_captured
+
+    terminal.set_cell(0, 0, 'B', bg: Termisu::Color.blue)
+    terminal.render
+    terminal.output.should contain("\e[22;44mB")
+  ensure
+    terminal.try &.close
+  end
+
   it "renders cell styles through the combined emitter" do
     terminal = CaptureTerminal.new(sync_updates: false)
 
@@ -176,6 +213,23 @@ end
 # spec/termisu/renderer_spec.cr; this suite pins Terminal's guard that
 # routes non-standard terminfo through it.
 describe "Terminal#apply_sgr (non-standard terminfo fallback)" do
+  it "reapplies buffered attributes after a direct reset" do
+    terminfo = NonStandardAttrsTerminfo.new
+    terminal = CaptureTerminal.new(sync_updates: false, terminfo: terminfo)
+    terminal.render
+    terminal.set_cell(0, 0, 'A', attr: Termisu::Attribute::Bold)
+    terminal.render
+    terminal.reset_attributes
+    terminal.clear_captured
+
+    terminal.set_cell(0, 0, 'B', attr: Termisu::Attribute::Bold)
+    terminal.render
+    terminal.writes.should contain(terminfo.bold_seq)
+    terminal.writes.should contain("B")
+  ensure
+    terminal.try &.close
+  end
+
   it "falls back to decomposed emission when terminfo attributes are non-standard" do
     terminal = CaptureTerminal.new(sync_updates: false, terminfo: NonStandardAttrsTerminfo.new)
 

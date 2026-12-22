@@ -255,6 +255,7 @@ class Termisu::Buffer
   #   when caller needs to control flush timing (e.g., for synchronized updates).
   def render_to(renderer : Renderer, auto_flush : Bool = true)
     if @any_dirty
+      @render_state = renderer.reconcile_render_state(@render_state) if @render_state.attr_known?
       @dirty_row_list.each do |row|
         render_row_diff(renderer, row)
         @dirty_rows[row] = false

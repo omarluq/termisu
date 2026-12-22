@@ -257,6 +257,17 @@ class Termisu::Terminal < Termisu::Renderer
     write(buf.to_slice)
   end
 
+  def reconcile_render_state(state : RenderState) : RenderState
+    if @cached_attr_known
+      state.fg = @cached_fg
+      state.bg = @cached_bg
+      state.attr = @cached_attr
+    else
+      state.reset
+    end
+    state
+  end
+
   # Emits a full style transition as one combined SGR sequence
   # (`\e[p1;p2;...m`) instead of one write per granular change.
   #
