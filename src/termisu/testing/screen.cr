@@ -57,9 +57,9 @@ module Termisu::Testing
         row[-1] = Cell.default if row.last?.try(&.width) == 2
         row
       end
+      @cursor_x = @cursor_x.clamp(0, cols - 1) if cols < @cols
       @cols = cols
       @rows = rows
-      @cursor_x = clamp_x(@cursor_x)
       @cursor_y = clamp_y(@cursor_y)
     end
 
