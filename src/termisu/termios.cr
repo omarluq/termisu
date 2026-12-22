@@ -87,6 +87,8 @@ class Termisu::Termios
   # termios.set_mode(Terminal::Mode.password) # No echo, line editing
   # termios.set_mode(Terminal::Mode.raw)      # Full TUI control
   # ```
+  #
+  # `set_mode` is a command that changes OS terminal settings, not a property setter.
   # ameba:disable Naming/AccessorMethodName
   def set_mode(mode : Terminal::Mode)
     {% if flag?(:win32) %}

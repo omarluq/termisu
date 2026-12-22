@@ -197,6 +197,8 @@ class Termisu::Terminal::Backend
   # backend.set_mode(Terminal::Mode.cooked) # Shell-out mode
   # backend.set_mode(Terminal::Mode.raw)    # Full TUI control
   # ```
+  #
+  # Keep `set_mode` consistent with Terminal: it applies the mode and updates raw-mode tracking.
   # ameba:disable Naming/AccessorMethodName
   def set_mode(mode : Terminal::Mode)
     {% if flag?(:win32) %}
