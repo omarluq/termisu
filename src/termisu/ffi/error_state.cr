@@ -68,10 +68,14 @@ module Termisu::FFI::ErrorState
     end
   {% end %}
 
+  # Returns the current thread's error length in bytes, excluding the terminator.
   def self.length : UInt64
     bytes.size.to_u64
   end
 
+  # Copies the current thread's error, truncating to fit the byte capacity
+  # *buffer_len* including the NUL terminator. Returns the bytes copied excluding
+  # the terminator, or zero without writing for a null buffer or zero capacity.
   def self.copy_to(buffer : UInt8*, buffer_len : UInt64) : UInt64
     return 0_u64 if buffer.null? || buffer_len == 0_u64
 
