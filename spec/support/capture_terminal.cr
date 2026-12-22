@@ -4,6 +4,26 @@ enum Termisu::Terminal::Mode
   end
 end
 
+{% unless flag?(:win32) %}
+  # Capturing writes alone doesn't prevent the default backend from opening /dev/tty.
+  private class CaptureTTY < Termisu::TTY
+    def initialize
+      @out = File.open(File::NULL, "r+")
+      @infd = @outfd = @out.fd
+      @owns_input_fd = false
+    end
+  end
+
+  private class CaptureBackend < Termisu::Terminal::Backend
+    def initialize
+      @tty = CaptureTTY.new
+      @termios = Termisu::Termios.new(@tty.outfd)
+      @infd = @tty.infd
+      @outfd = @tty.outfd
+    end
+  end
+{% end %}
+
 # Terminal subclass that captures all writes for verification.
 #
 # Useful for testing Terminal output including escape sequences
@@ -28,7 +48,12 @@ class CaptureTerminal < Termisu::Terminal
   @closed : Bool = false
 
   def initialize(*, sync_updates : Bool = true, terminfo : Termisu::Terminfo = Termisu::Terminfo.new)
-    super(terminfo: terminfo, sync_updates: sync_updates)
+    backend = {% if flag?(:win32) %} nil {% else %} CaptureBackend.new {% end %}
+    super(backend: backend, terminfo: terminfo, sync_updates: sync_updates)
+  end
+
+  def query_size : {Int32, Int32}
+    size
   end
 
   def write(data : String)
@@ -112,6 +137,7 @@ class CaptureTerminal < Termisu::Terminal
     disable_bracketed_paste
     exit_alternate_screen
     disable_raw_mode
+    @backend.close
   end
 
   def closed? : Bool
