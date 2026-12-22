@@ -494,6 +494,27 @@ describe Termisu::Event::Loop do
       loop.output.should be_a(Channel(Termisu::Event::Any))
     end
 
+    it "rejects restart and leaves the original receiver closed after delivery" do
+      tick = Termisu::Event::Tick.new(0.seconds, 16.milliseconds, 1_u64)
+      source = MockSource.new("emitter", [tick] of Termisu::Event::Any)
+      loop = Termisu::Event::Loop.new.add_source(source)
+      receiver = loop.output
+      loop.start
+      select
+      when event = receiver.receive
+        event.should eq(tick)
+      when timeout(1.second)
+        fail "No event from first run"
+      end
+      loop.stop
+
+      expect_raises(Termisu::Error, "cannot restart") { loop.start }
+      loop.running?.should be_false
+      source.running?.should be_false
+      loop.output.should be(receiver)
+      receiver.receive?.should be_nil
+    end
+
     it "receives events from sources" do
       tick = Termisu::Event::Tick.new(0.seconds, 16.milliseconds, 1_u64)
       events = [tick] of Termisu::Event::Any
