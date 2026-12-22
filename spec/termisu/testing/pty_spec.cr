@@ -1,26 +1,34 @@
 require "spec"
 require "../../../src/termisu"
 require "../../../src/termisu/testing"
+require "../../support/pty_release"
 
 describe Termisu::Testing::Pty do
   it "shares a single status between reap, timed waits and close" do
-    pty = Termisu::Testing::Pty.new("sh", ["-c", "read line; exit 9"])
-    result = Channel(Int32?).new(1)
-    begin
-      spawn { result.send(pty.reap) }
-      pty.wait_for_exit(50.milliseconds).should be_nil
-      pty.write("go\n")
-      pty.wait_for_exit(3.seconds).try(&.exit_code?).should eq(9)
-      pty.close
-      select
-      when code = result.receive
-        code.should eq(9)
-      when timeout(1.second)
-        fail "reap did not return the shared status"
+    PtyRelease.with_child("echo ready", 9) do |args, release|
+      pty = Termisu::Testing::Pty.new("sh", args)
+      result = Channel(Int32?).new(1)
+      begin
+        pty.master.read_timeout = 3.seconds
+        pty.master.gets.try(&.strip).should eq("ready")
+        spawn { result.send(pty.reap) }
+        pty.wait_for_exit(50.milliseconds).should be_nil
+        release.print "go"
+        release.flush
+        status = pty.wait_for_exit(3.seconds) || fail "Timed out waiting for PTY child #{pty.process.pid}"
+        status.exit_signal?.should be_nil
+        status.exit_code?.should eq(9)
+        pty.close
+        select
+        when code = result.receive
+          code.should eq(9)
+        when timeout(1.second)
+          fail "reap did not return the shared status"
+        end
+        pty.reap.should eq(9)
+      ensure
+        pty.close
       end
-      pty.reap.should eq(9)
-    ensure
-      pty.close
     end
   end
 
