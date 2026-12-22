@@ -1,10 +1,31 @@
 require "spec"
 require "../../../src/termisu"
 require "../../../src/termisu/testing"
+require "../../support/pty_release"
 
 private class ReaderFailureTerminal < Termisu::Testing::Terminal
   def fail_reader : Nil
     @pty.master.close
+  end
+end
+
+private def check_reader_completion(setup : String, diagnostic : String) : Nil
+  PtyRelease.with_child(setup, 7) do |args, release|
+    Termisu::Testing.terminal("sh", args) do |term|
+      term.wait_until { term.reader_finished? } || fail term.diagnostics
+      term.get_by_text("final").should be_true
+      term.diagnostics.should contain(diagnostic)
+      term.exited?.should be_false
+      term.wait_for_exit(50.milliseconds).should be_nil
+
+      release.print "go"
+      release.flush
+      status = term.wait_for_exit || fail term.diagnostics
+      status.exit_signal?.should be_nil
+      status.exit_code?.should eq(7)
+      term.exited?.should be_true
+      term.wait_for_exit(Time::Span.zero).try(&.exit_code?).should eq(7)
+    end
   end
 end
 
@@ -62,35 +83,16 @@ describe Termisu::Testing::Terminal do
   end
 
   describe "#wait_for_exit" do
-    it "distinguishes early PTY EOF from a later nonzero exit" do
-      script = <<-SH
-        printf final
-        exec 0<&- 1>&- 2>&-
-        attempts=0
-        until [ -s "$1" ]; do
-          [ "$attempts" -lt 200 ] || exit 124
-          sleep 0.05
-          attempts=$((attempts + 1))
-        done
-        exit 7
-        SH
-      File.tempfile("termisu-release") do |release|
-        Termisu::Testing.terminal("sh", ["-c", script, "sh", release.path]) do |term|
-          term.wait_until { term.reader_finished? }.should be_true
-          term.get_by_text("final").should be_true
-          term.exited?.should be_false
-          term.wait_for_exit(50.milliseconds).should be_nil
-
-          release.print "go"
-          release.flush
-          term.wait_for_exit.try(&.exit_code?).should eq(7)
-          term.exited?.should be_true
-          term.wait_for_exit(Time::Span.zero).try(&.exit_code?).should eq(7)
-        end
-      ensure
-        release.delete
-      end
+    it "distinguishes reader failure from a later nonzero exit" do
+      check_reader_completion("printf 'final\\033[38;5;999m'", "ANSI-256 index must be 0-255 or -1, got 999")
     end
+
+    # Darwin may keep the controlling PTY open until the child exits.
+    {% unless flag?(:darwin) %}
+      it "distinguishes early PTY EOF from a later nonzero exit" do
+        check_reader_completion("printf final; exec 0<&- 1>&- 2>&-", "reader_error=none")
+      end
+    {% end %}
   end
 
   describe "#wait_until" do
