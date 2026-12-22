@@ -184,6 +184,13 @@ describe Termisu::Terminfo::Tparm do
         Termisu::Terminfo::Tparm.process("%p1%p2%/%d", 20, 4).should eq("5")
       end
 
+      it "truncates division toward zero and keeps the dividend's sign for the remainder" do
+        format = "%p1%p2%/%d:%p1%p2%m%d"
+        Termisu::Terminfo::Tparm.process(format, -3, 2).should eq("-1:-1")
+        Termisu::Terminfo::Tparm.process(format, 3, -2).should eq("-1:1")
+        Termisu::Terminfo::Tparm.process(format, -3, -2).should eq("1:-1")
+      end
+
       it "handles division by zero gracefully" do
         Termisu::Terminfo::Tparm.process("%p1%p2%/%d", 10, 0).should eq("0")
       end
