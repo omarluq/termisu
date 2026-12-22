@@ -251,6 +251,26 @@ describe Termisu::Input::Parser do
       parse_in_place(utf8_sgr)[0].should be_a(Termisu::Event::Mouse)
     end
 
+    it "rejects overflowing Kitty codes without activating the protocol" do
+      parser = InPlaceParserProbe.new(InPlaceParserReader.new("\e[2147483648u".to_slice))
+      parser.poll_event(0).as(Termisu::Event::Key).key.should eq(Termisu::Input::Key::Unknown)
+      String.build { |io| parser.append_state(io) }.should start_with("0:-1:")
+    end
+
+    it "rejects malformed Kitty codes even with associated text" do
+      ["1?2", "", "+0"].each do |code|
+        parser = InPlaceParserProbe.new(InPlaceParserReader.new("\e[#{code};1;113uq".to_slice))
+        parser.poll_event(0).as(Termisu::Event::Key).key.should eq(Termisu::Input::Key::Unknown)
+        String.build { |io| parser.append_state(io) }.should start_with("0:-1:")
+        parser.poll_event(0).as(Termisu::Event::Key).char.should eq('q')
+      end
+    end
+
+    it "clears preedit on an explicit Kitty zero" do
+      event, _ = parse_in_place("\e[0u".to_slice)
+      event.as(Termisu::Event::Preedit).text.should be_empty
+    end
+
     it "builds all and only valid Preedit text codepoints" do
       event, _ = parse_in_place("\e[0;1;4352::4449u".to_slice)
       preedit = event.as(Termisu::Event::Preedit)

@@ -660,7 +660,10 @@ class Termisu::Input::Parser
   private def parse_kitty_key(params : Bytes) : Event::Any
     first_end = index_of(params, ';'.ord.to_u8)
     code_end = index_of(params, ':'.ord.to_u8, 0, first_end)
-    codepoint = parse_decimal(params, 0, code_end) || 0
+    # Only an explicit decimal zero can signal a preedit update or clear.
+    digits = scan_decimal_digits(params, 0, code_end, Int32::MAX.to_u64)
+    return Event::Key.new(Key::Unknown) unless digits && digits[1] == code_end
+    codepoint = digits[0].to_i32
 
     second_start = first_end < params.size ? first_end + 1 : params.size
     second_end = index_of(params, ';'.ord.to_u8, second_start)
