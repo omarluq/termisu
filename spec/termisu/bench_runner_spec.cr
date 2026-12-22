@@ -1,9 +1,30 @@
 require "../spec_helper"
 require "../../bench/suites/buffer_suite"
+require "../../bench/suites/color_suite"
 require "../../bench/suites/terminal_suite"
 
 private def fast_bench_config
   Termisu::Bench::BenchConfig.new(5, 50.microseconds)
+end
+
+describe Termisu::Bench::ColorSuite do
+  it "samples both the grayscale and color cube paths alongside ANSI8" do
+    gradient, gray = Termisu::Bench::ColorSuite.rgb_ramps
+    gradient.size.should eq(256)
+    gray.size.should eq(256)
+    gradient.each do |rgb|
+      (16..231).should contain(Termisu::Color::Conversions.rgb_to_ansi256(*rgb))
+    end
+    gray.each do |rgb|
+      (232..255).should contain(Termisu::Color::Conversions.rgb_to_ansi256(*rgb))
+    end
+    jobs = Termisu::Bench::ColorSuite.run(fast_bench_config).flat_map(&.results)
+    jobs.select(&.name.ends_with?("(256 RGB)")).map(&.name).should eq([
+      "ANSI256 gradient (256 RGB)",
+      "ANSI256 grayscale (256 RGB)",
+      "ANSI8 gradient (256 RGB)",
+    ])
+  end
 end
 
 describe Termisu::Bench::TerminalSuite do
