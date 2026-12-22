@@ -326,7 +326,7 @@ class Termisu::Buffer
         new_graphemes[new_idx] = @graphemes[old_idx]
       end
 
-      # Fix occupancy invariants in new buffer:
+      # Repair only the back buffer: the front still describes what needs erasing.
       # - Wide cells at last column cannot have continuation -> replace with default
       # - Orphan continuation cells -> replace with default
       row_start = row * new_width
@@ -336,7 +336,6 @@ class Termisu::Buffer
         # Wide cell at last column is invalid
         if col == new_width - 1 && Cell.key_width(new_back[idx]) == 2
           new_back[idx] = Cell::DEFAULT_KEY
-          new_front[idx] = Cell::DEFAULT_KEY
           next
         end
 
@@ -344,7 +343,6 @@ class Termisu::Buffer
         if Cell.key_continuation?(new_back[idx])
           if col == 0 || Cell.key_width(new_back[idx - 1]) != 2
             new_back[idx] = Cell::DEFAULT_KEY
-            new_front[idx] = Cell::DEFAULT_KEY
           end
         end
       end
