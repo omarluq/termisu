@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define TERMISU_FFI_VERSION 1u
+#define TERMISU_FFI_VERSION 2u
 
 /* Inline capacity (bytes) for termisu_event_t preedit text. Composing strings
  * are short; longer preedit is truncated on a UTF-8 codepoint boundary. */
@@ -237,7 +237,11 @@ uint8_t termisu_mouse_enabled(termisu_handle_t handle);
 uint8_t termisu_enhanced_keyboard(termisu_handle_t handle);
 uint8_t termisu_bracketed_paste(termisu_handle_t handle);
 
-int32_t termisu_poll_event(termisu_handle_t handle, int32_t timeout_ms, termisu_event_t *out_event);
+/* ABI 2: the event grew from 96 to 128 bytes. Bind the versioned symbol even
+ * when the caller does not explicitly check termisu_abi_version(). */
+#define termisu_poll_event termisu_poll_event_v2
+int32_t termisu_poll_event_v2(termisu_handle_t handle, int32_t timeout_ms,
+                              termisu_event_t *out_event);
 
 /* Error handling */
 uint64_t termisu_last_error_length(void);

@@ -11,7 +11,7 @@ import {
 
 describe("constants", () => {
   it("exports the expected ABI and enum values", () => {
-    expect(ABI_VERSION).toBe(1);
+    expect(ABI_VERSION).toBe(2);
     expect(Status.Ok).toBe(0);
     expect(EventType.ModeChange).toBe(5);
     expect(EventType.Preedit).toBe(6);

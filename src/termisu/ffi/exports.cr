@@ -123,7 +123,15 @@ fun termisu_bracketed_paste(handle : UInt64) : UInt8
   Termisu::FFI::Guards.safe_u8 { Termisu::FFI.bracketed_paste?(handle) }
 end
 
-fun termisu_poll_event(
+# ABI 1 callers may only have 96 bytes. Never write through the unversioned symbol.
+fun termisu_poll_event(handle : UInt64, timeout_ms : Int32, out_event : Void*) : Int32
+  Termisu::FFI::Guards.safe_status do
+    Termisu::FFI::ErrorState.set("Incompatible event ABI; rebuild with the Termisu ABI 2 header")
+    Termisu::FFI::Status::InvalidArgument
+  end
+end
+
+fun termisu_poll_event_v2(
   handle : UInt64,
   timeout_ms : Int32,
   out_event : Termisu::FFI::ABI::Event*,

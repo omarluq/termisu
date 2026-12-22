@@ -21,7 +21,7 @@ function readLastError(native: ReturnType<typeof loadNative>): string {
 
 describe("FFI integration", () => {
   it("exposes ABI version through Termisu wrapper", () => {
-    expect(Termisu.abiVersion()).toBe(1);
+    expect(Termisu.abiVersion()).toBe(2);
   });
 
   it("returns InvalidHandle and a readable error for destroy(0)", () => {
@@ -37,7 +37,7 @@ describe("FFI integration", () => {
     const native = loadNative();
     native.symbols.termisu_clear_error();
 
-    const status = asNumber(native.symbols.termisu_poll_event(0n, 0, 0) as number | bigint);
+    const status = asNumber(native.symbols.termisu_poll_event_v2(0n, 0, 0) as number | bigint);
     expect(status).toBe(Status.InvalidArgument);
     expect(readLastError(native)).toMatch(/out_event is null/);
   });

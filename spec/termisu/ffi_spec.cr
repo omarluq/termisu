@@ -39,7 +39,7 @@ private def assert_ffi_blocking_poll_cancelled(*, destroy : Bool) : Nil
 
   poll_thread = Thread.new do
     event = uninitialized Termisu::FFI::ABI::Event
-    poll_status.set(termisu_poll_event(handle, -1, pointerof(event)))
+    poll_status.set(termisu_poll_event_v2(handle, -1, pointerof(event)))
   end
 
   deadline = monotonic_now + 5.seconds
@@ -152,7 +152,7 @@ end
 
 describe "Termisu C ABI" do
   it "exposes the expected ABI version" do
-    termisu_abi_version.should eq(1_u32)
+    termisu_abi_version.should eq(2_u32)
   end
 
   it "exposes a stable non-zero layout signature" do
@@ -181,9 +181,24 @@ describe "Termisu C ABI" do
     termisu_last_error_copy(Pointer(UInt8).null, 16_u64).should eq(0_u64)
   end
 
+  it "rejects unversioned polling without touching the legacy event or its trailing guard" do
+    handle = termisu_create(1_u8)
+    handle.should_not eq(0_u64)
+    begin
+      # ABI 1 had a 96-byte event; reserve guard space through the end of an ABI 2 event.
+      storage = Bytes.new(128, 0xA5_u8)
+      status = termisu_poll_event(handle, 0, storage.to_unsafe.as(Void*))
+      status.should eq(Termisu::FFI::Status::InvalidArgument.value)
+      termisu_error_message.should contain("ABI 2")
+      storage.should eq(Bytes.new(128, 0xA5_u8))
+    ensure
+      termisu_destroy(handle)
+    end
+  end
+
   it "rejects null event pointer in poll_event" do
     termisu_clear_error
-    status = termisu_poll_event(0_u64, 0, Pointer(Termisu::FFI::ABI::Event).null)
+    status = termisu_poll_event_v2(0_u64, 0, Pointer(Termisu::FFI::ABI::Event).null)
     status.should eq(Termisu::FFI::Status::InvalidArgument.value)
     termisu_error_message.should contain("out_event is null")
   end
@@ -329,7 +344,7 @@ describe "Termisu C ABI" do
       termisu_bracketed_paste(handle).should eq(0_u8)
 
       event = uninitialized Termisu::FFI::ABI::Event
-      poll_status = termisu_poll_event(handle, 0, pointerof(event))
+      poll_status = termisu_poll_event_v2(handle, 0, pointerof(event))
       valid_poll = [Termisu::FFI::Status::Ok.value, Termisu::FFI::Status::Timeout.value]
       valid_poll.should contain(poll_status)
     ensure
