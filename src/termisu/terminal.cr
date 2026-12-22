@@ -768,13 +768,13 @@ class Termisu::Terminal < Termisu::Renderer
   # Parameters:
   # - x: Column position (0-based)
   # - y: Row position (0-based)
-  # - grapheme: Character to display
+  # - grapheme: Exactly one grapheme cluster, e.g. `"e\u0301"`
   # - fg: Foreground color (default: white)
   # - bg: Background color (default: default terminal color)
   # - attr: Text attributes (default: None)
   #
-  # Returns false if coordinates are out of bounds.
-  # Call render() to display changes on screen.
+  # Returns false if the grapheme is invalid for display or does not fit at (x, y).
+  # Call `render` to display changes on screen.
   def set_cell(
     x : Int32,
     y : Int32,
@@ -788,6 +788,8 @@ class Termisu::Terminal < Termisu::Renderer
     accepted
   end
 
+  # Writes a single code point, as in `terminal.set_cell(0, 0, ch: 'A')`.
+  # Use the `grapheme` overload for multi-code-point clusters.
   def set_cell(
     x : Int32,
     y : Int32,

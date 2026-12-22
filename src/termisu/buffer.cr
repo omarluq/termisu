@@ -80,7 +80,7 @@ class Termisu::Buffer
   # Parameters:
   # - x: Column position (0-based)
   # - y: Row position (0-based)
-  # - grapheme: Character to display
+  # - grapheme: Exactly one grapheme cluster, which may span multiple code points
   # - fg: Foreground color (default: white)
   # - bg: Background color (default: default terminal color)
   # - attr: Text attributes (default: None)
@@ -119,6 +119,8 @@ class Termisu::Buffer
   # the Char overload rejects them before looking up this table.
   private ASCII_GRAPHEMES = Array(String).new(128, &.unsafe_chr.to_s)
 
+  # Writes a single code point, as in `buffer.set_cell(0, 0, ch: 'A')`.
+  # Use `grapheme: "e\u0301"` for a base character with a combining mark.
   def set_cell(
     x : Int32,
     y : Int32,

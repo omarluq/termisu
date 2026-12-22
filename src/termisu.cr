@@ -249,16 +249,19 @@ class Termisu
   # Parameters:
   # - x: Column position (0-based)
   # - y: Row position (0-based)
-  # - grapheme: Character to display
+  # - grapheme or ch: One grapheme cluster (`String`) or one code point (`Char`),
+  #   passed positionally or by name
   # - fg: Foreground color (default: white)
   # - bg: Background color (default: default terminal color)
   # - attr: Text attributes (default: None)
   #
-  # Returns false if coordinates are out of bounds.
+  # Returns false if the input is invalid for display or does not fit at (x, y).
   #
   # Example:
   # ```
   # termisu.set_cell(10, 5, 'A', fg: Color.red, attr: Attribute::Bold)
+  # termisu.set_cell(11, 5, grapheme: "e\u0301")
+  # termisu.set_cell(12, 5, ch: '!')
   # termisu.render # Apply changes
   # ```
   delegate set_cell, to: @terminal
