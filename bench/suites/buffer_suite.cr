@@ -469,11 +469,13 @@ module Termisu::Bench
         probe.observe_resize(fresh, 80, 24, 120, 40)
       end
 
-      capture.report("resize same (no-op control)") do
-        fresh = Buffer.new(80, 24)
-        fresh.resize(80, 24)
-        raise "same-size resize changed dimensions" unless fresh.width == 80 && fresh.height == 24
-      end
+      capture.report("construct 80x24") { Buffer.new(80, 24) }
+
+      control = Buffer.new(80, 24)
+      control.set_cell(79, 23, "X")
+      capture.report("resize same (no-op control)") { control.resize(80, 24) }
+      raise "same-size resize changed dimensions" unless control.width == 80 && control.height == 24
+      raise "same-size resize changed contents" unless cell_at(control, 79, 23) == Cell.new("X")
 
       BenchGroup.new("Resize Operations", capture.results)
     end

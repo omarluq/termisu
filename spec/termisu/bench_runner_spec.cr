@@ -107,8 +107,13 @@ describe Termisu::Bench::BufferSuite do
       "sync (large)",
       "resize alternating 80x24 / 120x40",
       "construct + resize grow",
+      "construct 80x24",
       "resize same (no-op control)",
     ])
+
+    construction = results.find! { |result| result.name == "construct 80x24" }
+    no_op = results.find! { |result| result.name == "resize same (no-op control)" }
+    no_op.bytes_per_op.should be < construction.bytes_per_op
 
     stateful_names = [
       "set_cell (small)",
