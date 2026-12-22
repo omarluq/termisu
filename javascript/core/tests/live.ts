@@ -31,9 +31,15 @@ try {
   terminal.render();
 
   terminal.enableTimer(10);
-  const tick = terminal.pollEvent(1000);
-  assert(tick?.type === EventType.Tick);
-  assert(tick.deltaNs > 0n && tick.elapsedNs >= tick.deltaNs);
+  const deadline = performance.now() + 1000;
+  for (;;) {
+    const remaining = Math.ceil(deadline - performance.now());
+    assert(remaining > 0, "timed out waiting for a timer tick");
+    const event = terminal.pollEvent(remaining);
+    if (event?.type !== EventType.Tick) continue;
+    assert(event.deltaNs > 0n && event.elapsedNs >= event.deltaNs);
+    break;
+  }
   terminal.disableTimer();
   terminal.close();
   for (const query of queries) assert.throws(() => terminal[query](), invalid);
