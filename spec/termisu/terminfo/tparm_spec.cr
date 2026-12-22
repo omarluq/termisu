@@ -73,6 +73,11 @@ describe Termisu::Terminfo::Tparm do
         Termisu::Terminfo::Tparm.process("%p1%d", -5).should eq("-5")
       end
 
+      it "parses constants, flags, width and precision at byte offsets after multibyte literals" do
+        Termisu::Terminfo::Tparm.process("é%{42}%d").should eq("é42")
+        Termisu::Terminfo::Tparm.process("界%p1%:05d·%p1%:-6.4X", 42).should eq("界00042·002A  ")
+      end
+
       it "pads decimal fields with spaces or zeroes" do
         Termisu::Terminfo::Tparm.process("%p1%2d", 7).should eq(" 7")
         Termisu::Terminfo::Tparm.process("%p1%02d", 7).should eq("07")

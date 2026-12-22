@@ -58,7 +58,7 @@ module Termisu::Terminfo::Tparm::Variables
     while @pos < @format_size && @format.byte_at(@pos).unsafe_chr != '}'
       @pos += 1
     end
-    num_str = @format[start_pos...@pos]
+    num_str = @format.byte_slice(start_pos, @pos - start_pos)
     push(num_str.to_i64? || 0_i64)
   end
 

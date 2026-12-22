@@ -121,7 +121,7 @@ class Termisu::Terminfo::Tparm::Processor
     while cursor < @format_size && "#0-+ ".includes?(@format.byte_at(cursor).unsafe_chr)
       cursor += 1
     end
-    {@format[start...cursor], cursor}
+    {@format.byte_slice(start, cursor - start), cursor}
   end
 
   private def scan_format_number(cursor : Int32) : Tuple(Int32, Int32)
@@ -129,7 +129,7 @@ class Termisu::Terminfo::Tparm::Processor
     while cursor < @format_size && @format.byte_at(cursor).unsafe_chr.ascii_number?
       cursor += 1
     end
-    {@format[start...cursor].to_i? || 0, cursor}
+    {@format.byte_slice(start, cursor - start).to_i? || 0, cursor}
   end
 
   # Pops two operands (right first, then left), applies the block, and pushes
