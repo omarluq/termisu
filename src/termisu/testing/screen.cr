@@ -47,6 +47,13 @@ module Termisu::Testing
       @grid = Array.new(@rows) { Array.new(@cols) { Cell.default } }
     end
 
+    # Resizes the grid without reflow. Raises `ArgumentError` without changing
+    # the screen if *cols* or *rows* is not positive.
+    #
+    # Keeps overlapping cells at their original coordinates, fills new cells
+    # with blanks, and clears any wide glyph cut by the right edge.
+    # Shrinking clips the cursor to the last remaining column or row as needed.
+    # A height-only change preserves a pending wrap at the right margin.
     def resize(cols : Int32, rows : Int32) : Nil
       raise ArgumentError.new("cols and rows must be positive") if cols <= 0 || rows <= 0
       return if cols == @cols && rows == @rows
