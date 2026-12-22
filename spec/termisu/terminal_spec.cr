@@ -1313,13 +1313,19 @@ describe Termisu::Terminal do
     end
 
     describe "#title=" do
-      it "writes the title when it changes" do
-        terminal = CaptureTerminal.new
+      it "writes each changed title exactly once" do
+        terminfo = Termisu::Terminfo.new
+        terminal = CaptureTerminal.new(terminfo: terminfo)
+        terminal.clear_captured
 
         terminal.title = "Termisu"
+        terminal.title = "Termisu"
+        terminal.title = "Editor"
 
-        terminal.title.should eq "Termisu"
-        terminal.output.should contain("Termisu")
+        terminal.title.should eq "Editor"
+        terminal.writes.should eq(["Termisu", "Editor"].map do |title|
+          terminfo.to_status_line_seq + title + terminfo.from_status_line_seq
+        end)
       ensure
         terminal.try &.close
       end
