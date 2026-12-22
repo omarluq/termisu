@@ -136,6 +136,39 @@ describe Termisu::Terminal::Backend do
       backend.close
     end
 
+    {% unless flag?(:win32) %}
+      it "restores the original tty attributes after password mode" do
+        File.open("/dev/tty", "r+") do |tty|
+          original = LibC::Termios.new
+          LibC.tcgetattr(tty.fd, pointerof(original)).should eq(0)
+          begin
+            expected = original
+            expected.c_lflag |= LibC::ECHO
+            expected.c_lflag &= ~LibC::ICANON
+            LibC.tcsetattr(tty.fd, LibC::TCSANOW, pointerof(expected)).should eq(0)
+
+            backend = Termisu::Terminal::Backend.new
+            backend.set_mode(Termisu::Terminal::Mode.password)
+            actual = LibC::Termios.new
+            LibC.tcgetattr(tty.fd, pointerof(actual)).should eq(0)
+            (actual.c_lflag & LibC::ECHO).should eq(0)
+            backend.close
+            backend.close
+            backend.current_mode.should be_nil
+            LibC.tcgetattr(tty.fd, pointerof(actual)).should eq(0)
+            actual.c_lflag.should eq(expected.c_lflag)
+            actual.c_iflag.should eq(expected.c_iflag)
+            actual.c_oflag.should eq(expected.c_oflag)
+            actual.c_cflag.should eq(expected.c_cflag)
+            actual.c_cc.should eq(expected.c_cc)
+          ensure
+            backend.try &.close
+            LibC.tcsetattr(tty.fd, LibC::TCSANOW, pointerof(original)).should eq(0)
+          end
+        end
+      end
+    {% end %}
+
     it "closes descriptors when termios restoration fails and remains idempotent" do
       backend = RestoreFailureBackend.new
 
