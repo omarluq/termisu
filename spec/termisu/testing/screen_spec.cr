@@ -18,6 +18,25 @@ describe Termisu::Testing::Screen do
     s.row_text(1).should eq("abcd")
   end
 
+  it "preserves pending wrap when only the height changes" do
+    s = screen(4, 2)
+    s.feed("ABCD")
+    s.resize(4, 3)
+    s.feed("E")
+    s.row_text(0).should eq("ABCD")
+    s.row_text(1).should eq("E   ")
+  end
+
+  it "clips a pending wrap to the last column when narrowing" do
+    s = screen(4, 2)
+    s.feed("ABCD")
+    s.resize(3, 2)
+    s.cursor_x.should eq(2)
+    s.feed("E")
+    s.row_text(0).should eq("ABE")
+    s.row_text(1).should eq("   ")
+  end
+
   it "drops a wide glyph cut by a resize without losing the retained cells" do
     s = screen(4, 1)
     s.feed("A中B")
