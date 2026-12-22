@@ -157,8 +157,8 @@ class Termisu::Terminfo::Tparm::Processor
     when '+' then binary_op { |left, right| left + right }
     when '-' then binary_op { |left, right| left - right }
     when '*' then binary_op { |left, right| left * right }
-    when '/' then binary_op { |left, right| right != 0 ? left // right : 0_i64 }
-    when 'm' then binary_op { |left, right| right != 0 ? left % right : 0_i64 }
+    when '/' then binary_op { |left, right| right != 0 ? left.tdiv(right) : 0_i64 }
+    when 'm' then binary_op { |left, right| right != 0 ? left.remainder(right) : 0_i64 }
     else          return false
     end
     true
