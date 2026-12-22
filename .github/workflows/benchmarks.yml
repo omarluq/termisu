@@ -1,0 +1,55 @@
+name: Release benchmarks
+permissions:
+  contents: read
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "bench/**/*.cr"
+      - "src/termisu.cr"
+      - "src/termisu/**/*.cr"
+      - ".github/actions/setup-crystal/**"
+      - ".github/workflows/benchmarks.yml"
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GC_MARKERS: "2"
+      CRYSTAL_WORKERS: "2"
+      TERMISU_BENCH_ENVIRONMENT: github-hosted ubuntu-24.04
+      TERMISU_BENCH_AFFINITY: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-crystal
+        with:
+          # Crystal 1.22 runtime allocations trip the strict zero-allocation control.
+          crystal-version: "1.21.0"
+          install-shards: "false"
+      - name: Build release benchmark
+        run: |
+          mkdir -p bin
+          crystal build bench/run.cr -o bin/bench --release
+      - name: Record five independent runs
+        run: |
+          mkdir bin/results
+          {
+            echo "commit=$GITHUB_SHA image=$ImageOS version=$ImageVersion"
+            echo "GC_MARKERS=$GC_MARKERS CRYSTAL_WORKERS=$CRYSTAL_WORKERS"
+            crystal --version
+            uname -srmo
+            lscpu
+          } > bin/results/environment.txt
+          for run in {1..5}; do
+            TERMISU_BENCH_RUN="$run" taskset -c "$TERMISU_BENCH_AFFINITY" ./bin/bench > "bin/results/run-$run.txt"
+          done
+      # Hosted CPUs vary; retain raw samples without gating on timing.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchmarks-${{ github.sha }}-${{ github.run_attempt }}
+          path: bin/results/*.txt
+          if-no-files-found: error
+          retention-days: 30
