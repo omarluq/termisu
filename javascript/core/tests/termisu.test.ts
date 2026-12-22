@@ -53,7 +53,6 @@ type TestTermisu = {
   styleScratch: TestScratch | null;
   eventScratch: TestScratch | null;
   cellOpsScratch: TestScratch | null;
-  getLastError: () => string;
 };
 
 interface MockTermisu {
@@ -110,7 +109,6 @@ function buildMockTermisu(
   const termisu = Object.create(Termisu.prototype) as unknown as TestTermisu;
   termisu.native = { symbols, close: () => undefined, path: "mock" };
   termisu.handle = startHandle;
-  termisu.getLastError = () => "mock native failure";
 
   return { termisu, calls };
 }
