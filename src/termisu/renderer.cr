@@ -82,6 +82,12 @@ abstract class Termisu::Renderer
 
   # --- Combined Style Application ---
 
+  # Renderers with direct style controls can refresh the buffer's last known
+  # style once per dirty frame, outside the per-batch fast path.
+  def reconcile_render_state(state : RenderState) : RenderState
+    state
+  end
+
   # Applies a complete style transition (attributes + colors) in one call.
   #
   # *fg*, *bg*, and *attr* are the target style. The *old_* parameters carry
