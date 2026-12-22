@@ -182,6 +182,18 @@ private class LifecycleEventLoop < Termisu::Event::Loop
   end
 end
 
+private class RejectFirstTimerLoop < Termisu::Event::Loop
+  @reject = true
+
+  def add_source(source : Termisu::Event::Source) : self
+    if @reject
+      @reject = false
+      raise "timer registration failed"
+    end
+    super
+  end
+end
+
 private class FinishedTimerWithStopError < Termisu::Event::Source::SystemTimer
   getter stop_count = 0
 
@@ -1291,6 +1303,40 @@ describe "Termisu Event::Loop Integration" do
         LibC.close(write_fd)
       end
     end
+
+    {% for method in [:enable_timer, :enable_system_timer] %}
+      it "allows retry after failed {{method.id}} registration" do
+        read_fd, write_fd = create_pipe
+        begin
+          reader = Termisu::Reader.new(read_fd)
+          parser = Termisu::Input::Parser.new(reader)
+          event_loop = RejectFirstTimerLoop.new.start
+          termisu = Termisu.new(
+            CaptureTerminal.new(sync_updates: false), reader, parser,
+            Termisu::Event::Source::Input.new(reader, parser),
+            Termisu::Event::Source::Resize.new(-> { {80, 24} }), event_loop
+          )
+          expect_raises(Exception, "timer registration failed") { termisu.{{method.id}} }
+          termisu.timer_enabled?.should be_false
+          event_loop.source_names.should be_empty
+
+          termisu.{{method.id}}
+          termisu.timer_enabled?.should be_true
+          select
+          when tick = event_loop.output.receive
+            tick.should be_a(Termisu::Event::Tick)
+          when timeout(1.second)
+            fail "Retry did not deliver a tick"
+          end
+          termisu.disable_timer
+          event_loop.source_names.should be_empty
+        ensure
+          termisu.try(&.close)
+          LibC.close(read_fd)
+          LibC.close(write_fd)
+        end
+      end
+    {% end %}
 
     it "disable_timer clears a finished timer while reporting its cleanup error once" do
       read_fd, write_fd = create_pipe

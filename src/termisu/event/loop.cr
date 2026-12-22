@@ -81,13 +81,17 @@ class Termisu::Event::Loop
   # Returns self for method chaining.
   def add_source(source : Source) : self
     @lifecycle_lock.synchronize do
-      @sources << source
-      Log.debug { "Added source: #{source.name}" }
-
       if @running.get
-        source.start(@output)
-        Log.debug { "Auto-started source: #{source.name}" }
+        begin
+          source.start(@output)
+        rescue error
+          # Startup may have acquired resources before raising.
+          source.stop rescue nil
+          raise error
+        end
       end
+      @sources << source
+      lifecycle_log { Log.debug { "Added source: #{source.name}" } }
     end
 
     self
