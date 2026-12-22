@@ -192,6 +192,20 @@ describe Termisu::Buffer do
       buffer.set_cell(0, 0, String.new(Bytes[0xFF_u8])).should be_true # invalid byte keeps replacement-char acceptance
     end
 
+    it "emits valid replacement text for malformed UTF-8 on initial and repeated redraws" do
+      buffer = Termisu::Buffer.new(1, 1)
+      renderer = MockRenderer.new
+      buffer.set_cell(0, 0, String.new(Bytes[0xFF])).should be_true
+      buffer.render_to(renderer)
+      buffer.invalidate
+      buffer.render_to(renderer)
+      buffer.set_cell(0, 0, 'A')
+      buffer.render_to(renderer)
+      buffer.render_to(renderer)
+
+      renderer.write_calls.should eq(["\uFFFD", "\uFFFD", "A"])
+    end
+
     it "retains exact graphemes for equal-content String and Char rewrites" do
       buffer = Termisu::Buffer.new(6, 1)
       renderer = MockRenderer.new

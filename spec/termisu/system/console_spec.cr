@@ -1411,6 +1411,12 @@ require "spec"
           term = Termisu.new
           stage = "initial key"
           begin
+            term.set_cell(0, 0, String.new(Bytes[0xFF])).should be_true
+            term.render
+            term.render
+            WindowsConsoleProbe.with_handle(WindowsConsoleProbe.open_console("CONOUT$")) do |active|
+              WindowsConsoleProbe.screen_text(active, 1).should eq([0xFFFD_u16])
+            end
             term.set_cell(0, 0, 'λ')
             term.render
             WindowsConsoleProbe.with_handle(WindowsConsoleProbe.open_console("CONOUT$")) do |active|
