@@ -3,8 +3,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "src/termisu_ffi.cr"
-      - "src/termisu/ffi/**/*.cr"
+      - "src/**/*.cr"
+      - "shard.yml"
+      - "shard.lock"
+      - ".github/actions/setup-crystal/**"
       - "include/termisu/ffi.h"
       - "examples/c/**/*.c"
       - "tests/c/**/*.c"
@@ -21,8 +23,10 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "src/termisu_ffi.cr"
-      - "src/termisu/ffi/**/*.cr"
+      - "src/**/*.cr"
+      - "shard.yml"
+      - "shard.lock"
+      - ".github/actions/setup-crystal/**"
       - "include/termisu/ffi.h"
       - "examples/c/**/*.c"
       - "tests/c/**/*.c"
@@ -45,7 +49,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        crystal: ["1.17.0", "1.18.2", "1.19.1", "1.20.0", "1.21.0"]
+        crystal: ["1.17.0", "1.18.2", "1.19.1", "1.20.0", "1.21.0", "1.22.2", "1.22.3"]
     permissions:
       contents: read
     steps:
@@ -124,7 +128,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        crystal: ["1.17.0", "1.18.2", "1.19.1", "1.20.0", "1.21.0"]
+        crystal: ["1.17.0", "1.18.2", "1.19.1", "1.20.0", "1.21.0", "1.22.2", "1.22.3"]
     permissions:
       contents: read
     steps:
