@@ -161,8 +161,8 @@ class Termisu::Event::Poller::Poll < Termisu::Event::Poller
         return ready
       end
 
-      # Check if user deadline has passed
-      return nil if deadline_expired?(deadline, now)
+      # A zero wait still samples the kernel once before the post-poll deadline check.
+      return nil if user_timeout != 0.nanoseconds && deadline_expired?(deadline, now)
 
       # Calculate effective timeout (factors in both deadline and timer deadlines)
       timeout_ms = calculate_timeout(deadline, now)
