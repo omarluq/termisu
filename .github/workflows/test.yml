@@ -71,6 +71,8 @@ jobs:
   build-windows:
     name: Build examples (Crystal ${{ matrix.crystal }}, Windows)
     runs-on: windows-latest
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
