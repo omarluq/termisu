@@ -47,6 +47,22 @@ module Termisu::Testing
       @grid = Array.new(@rows) { Array.new(@cols) { Cell.default } }
     end
 
+    def resize(cols : Int32, rows : Int32) : Nil
+      raise ArgumentError.new("cols and rows must be positive") if cols <= 0 || rows <= 0
+      return if cols == @cols && rows == @rows
+
+      @grid = Array.new(rows) do |y|
+        old = @grid[y]?
+        row = Array.new(cols) { |x| old.try(&.[x]?) || Cell.default }
+        row[-1] = Cell.default if row.last?.try(&.width) == 2
+        row
+      end
+      @cols = cols
+      @rows = rows
+      @cursor_x = clamp_x(@cursor_x)
+      @cursor_y = clamp_y(@cursor_y)
+    end
+
     # Feed a chunk of output bytes. Safe to call repeatedly with partial data.
     def feed(bytes : Bytes) : Nil
       bytes.each { |byte| consume(byte) }

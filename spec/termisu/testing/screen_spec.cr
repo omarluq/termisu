@@ -7,6 +7,26 @@ private def screen(cols = 20, rows = 5)
 end
 
 describe Termisu::Testing::Screen do
+  it "rejects nonpositive resize dimensions without disturbing the grid or cursor" do
+    s = screen(4, 2)
+    s.feed("\e[2;1Habc")
+    [{0, 2}, {4, 0}, {-1, 2}, {4, -1}].each do |cols, rows|
+      expect_raises(ArgumentError) { s.resize(cols, rows) }
+    end
+    {s.cols, s.rows}.should eq({4, 2})
+    s.feed("d")
+    s.row_text(1).should eq("abcd")
+  end
+
+  it "drops a wide glyph cut by a resize without losing the retained cells" do
+    s = screen(4, 1)
+    s.feed("A中B")
+    s.resize(2, 1)
+    s.row_text(0).should eq("A ")
+    s.resize(4, 1)
+    s.row_text(0).should eq("A   ")
+  end
+
   it "places plain text and advances the cursor" do
     s = screen
     s.feed("Hi")

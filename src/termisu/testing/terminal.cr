@@ -86,9 +86,14 @@ module Termisu::Testing
 
     # Resizes the terminal (delivers SIGWINCH to the child).
     def resize(cols : Int32, rows : Int32) : Nil
-      @cols = cols
-      @rows = rows
-      @pty.resize(cols, rows)
+      raise ArgumentError.new("cols and rows must be positive") if cols <= 0 || rows <= 0
+
+      @state_lock.synchronize do
+        @pty.resize(cols, rows)
+        @screen.resize(cols, rows)
+        @cols = cols
+        @rows = rows
+      end
     end
 
     # --- assertions / readout ---
