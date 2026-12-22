@@ -68,6 +68,17 @@ private class YieldingStartSource < Termisu::Event::Source
   end
 end
 
+private class GatedStopSource < SlowSource
+  getter entered = Channel(Nil).new(1)
+  getter release = Channel(Nil).new(1)
+
+  def stop : Nil
+    entered.send(nil)
+    release.receive
+    super
+  end
+end
+
 describe Termisu::Event::Loop do
   describe "#initialize" do
     it "creates with default buffer size" do
@@ -431,19 +442,39 @@ describe Termisu::Event::Loop do
       loop.running?.should be_false
     end
 
-    it "handles shutdown timeout gracefully" do
-      loop = Termisu::Event::Loop.new
-      slow = SlowSource.new("slow-stopper")
-      loop.add_source(slow)
-      loop.start
+    it "waits for source cleanup even beyond the shutdown grace period" do
+      source = GatedStopSource.new
+      loop = Termisu::Event::Loop.new.add_source(source).start
+      stopped = Channel(Nil).new(1)
+      spawn do
+        loop.stop
+        stopped.send(nil)
+      end
 
-      # Stop should complete within reasonable time even with slow source
-      start_time = monotonic_now
-      loop.stop
-      elapsed = monotonic_now - start_time
-
-      # Should complete within shutdown timeout + buffer
-      elapsed.should be < 200.milliseconds
+      begin
+        select
+        when source.entered.receive
+        when timeout(1.second)
+          fail "Source stop was not called"
+        end
+        select
+        when stopped.receive
+          fail "Stop returned before cleanup"
+        when timeout(Termisu::Event::Loop::SHUTDOWN_TIMEOUT_MS.milliseconds * 2)
+          loop.running?.should be_false
+          source.running?.should be_true
+          loop.output.closed?.should be_false
+        end
+      ensure
+        source.release.send(nil)
+      end
+      select
+      when stopped.receive
+      when timeout(1.second)
+        fail "Stop did not finish after cleanup"
+      end
+      source.running?.should be_false
+      loop.output.closed?.should be_true
     end
 
     it "stops every source and closes output while preserving the first failure" do

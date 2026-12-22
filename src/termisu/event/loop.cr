@@ -43,7 +43,8 @@
 # 3. Brief wait for fibers to exit gracefully
 # 4. Output channel is closed
 #
-# The shutdown timeout prevents hanging on misbehaving sources.
+# Source stops run synchronously without a deadline. A blocked stop delays
+# subsequent sources and channel closure; the loop never detaches cleanup.
 class Termisu::Event::Loop
   Log = Termisu::Logs::Event
 
@@ -51,8 +52,8 @@ class Termisu::Event::Loop
   # 32 events ~= 0.5 seconds of activity at 60 FPS.
   DEFAULT_BUFFER_SIZE = 32
 
-  # Graceful shutdown timeout in milliseconds.
-  # Sources have this long to finish before channel is closed.
+  # Historical name: one tenth of this value is the post-stop grace delay,
+  # not a timeout on source cleanup or a guarantee that fibers have exited.
   SHUTDOWN_TIMEOUT_MS = 100
 
   @sources : Array(Source)
@@ -159,8 +160,8 @@ class Termisu::Event::Loop
   #
   # Performs graceful shutdown:
   # 1. Sets running state to false
-  # 2. Stops all sources
-  # 3. Waits briefly for fibers to exit
+  # 2. Calls each source's stop synchronously, with no timeout
+  # 3. Sleeps for 10 ms and yields to let remaining fibers exit
   # 4. Closes the output channel
   #
   # This unblocks any receivers waiting on the channel.
