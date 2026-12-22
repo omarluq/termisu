@@ -48,8 +48,8 @@ struct Termisu::Cell
   getter attr : Attribute
 
   # Packed identity key: equal keys <=> equal cells (memberwise equality).
-  # Buffer hot paths (write dedup, diff scan, default_state?) compare this
-  # single UInt128 instead of walking the struct field-by-field.
+  # Exporting a non-ASCII key permanently interns its text: a bare UInt128
+  # can outlive every cell. Cell construction and rendering do not export keys.
   #
   # Bit layout (LSB first):
   # - 0..15    attr (UInt16 flags value)
@@ -63,7 +63,18 @@ struct Termisu::Cell
   # compares per mode (index for ANSI, r/g/b for RGB), and public Color
   # constructors zero the unused fields, so equal color keys imply Color#==.
   # Grapheme ids are content-interned, so equal ids imply equal strings.
-  getter key : UInt128 = 0
+  def key : UInt128
+    return @key unless Cell.key_has_text?(@key)
+
+    id = @@grapheme_intern_mutex.synchronize do
+      @@grapheme_intern.put_if_absent(@grapheme) { INTERN_BASE + @@grapheme_intern.size.to_u32 }
+    end
+    (@key & ~GRAPHEME_KEY_MASK) | (UInt128.new(id) << 84)
+  end
+
+  # Internal keys use a shared marker for text stored alongside the key.
+  @key : UInt128 = 0
+  private GRAPHEME_KEY_MASK = UInt128.new(UInt32::MAX) << 84
 
   private CONTINUATION_BIT = 1_u128 << 118
 
@@ -79,11 +90,7 @@ struct Termisu::Cell
   # masked keys render with identical styling (see injectivity notes on #key).
   KEY_STYLE_MASK = (1_u128 << 84) - 1
 
-  # Intern table assigning each distinct non-ASCII grapheme a stable 32-bit
-  # id for key packing. No reverse lookup is ever needed (emission reads the
-  # stored String), so the table only grows; the distinct grapheme count per
-  # process is bounded in practice. Mutex-guarded because cells may be
-  # constructed from any fiber or thread.
+  # Only explicitly exported identities need process-lifetime storage.
   @@grapheme_intern = {} of String => UInt32
   @@grapheme_intern_mutex = Mutex.new
 
@@ -132,9 +139,7 @@ struct Termisu::Cell
     self.grapheme = grapheme
   end
 
-  # Style setters splice only their own key field instead of re-running
-  # compute_key, which would re-derive the grapheme id and take the
-  # process-global intern mutex for non-ASCII cells.
+  # Style setters splice only their own key field.
   def fg=(@fg : Color)
     @key = (@key & ~FG_KEY_MASK) | (UInt128.new(Cell.color_key(@fg)) << 16)
   end
@@ -224,7 +229,7 @@ struct Termisu::Cell
   end
 
   # Packed style identity used to compare a submitted style with an existing
-  # Buffer key before grapheme conversion or interning.
+  # Buffer key before grapheme conversion.
   protected def self.style_key(fg : Color, bg : Color, attr : Attribute) : UInt128
     key = UInt128.new(attr.value)
     key |= UInt128.new(color_key(fg)) << 16
@@ -247,7 +252,7 @@ struct Termisu::Cell
   end
 
   # --- Key-plane decoding (Buffer SoA storage) ---
-  # Buffer stores cells as bare keys plus a grapheme plane; these helpers
+  # Buffer stores internal keys plus a grapheme plane; these helpers
   # decode key fields without materializing a Cell. Bit positions must stay
   # in lockstep with compute_key.
 
@@ -263,9 +268,8 @@ struct Termisu::Cell
     (key >> 84).to_u32!
   end
 
-  # True when the key's grapheme is interned (non-ASCII), meaning the String
-  # lives in Buffer's grapheme plane rather than being decodable from the key.
-  protected def self.key_grapheme_interned?(key : UInt128) : Bool
+  # Non-ASCII text must be compared separately from the internal key.
+  protected def self.key_has_text?(key : UInt128) : Bool
     key_grapheme_id(key) >= INTERN_BASE
   end
 
@@ -312,15 +316,13 @@ struct Termisu::Cell
 
   # ASCII graphemes (single byte < 0x80) encode their byte directly; the
   # empty grapheme (continuation cells) is id 0, disambiguated from NUL
-  # sentinels by the width/continuation bits. Everything else is interned.
+  # sentinels by the width/continuation bits. Everything else uses a marker.
   protected def self.grapheme_id(grapheme : String) : UInt32
     return 0_u32 if grapheme.empty?
 
     byte = grapheme.to_unsafe[0]
     return byte.to_u32 if grapheme.bytesize == 1 && byte < 0x80
 
-    @@grapheme_intern_mutex.synchronize do
-      @@grapheme_intern.put_if_absent(grapheme) { INTERN_BASE + @@grapheme_intern.size.to_u32 }
-    end
+    INTERN_BASE
   end
 end

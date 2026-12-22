@@ -322,6 +322,20 @@ describe Termisu::Cell do
       a.key.should_not eq(Termisu::Cell.new("界").key)
     end
 
+    it "preserves exported identities after replacing the source cell" do
+      cell = Termisu::Cell.new("q\u0301", fg: Termisu::Color.red)
+      saved = cell.key
+      64.times do |i|
+        cell.grapheme = "q#{(0x310 + i).chr}"
+        cell.key.should_not eq(saved)
+      end
+      GC.collect
+      cell.grapheme = "q\u0301"
+      cell.key.should eq(saved)
+      cell.fg = Termisu::Color.blue
+      cell.key.should eq(Termisu::Cell.new("q\u0301", fg: Termisu::Color.blue).key)
+    end
+
     it "distinguishes continuation cells from NUL sentinel cells" do
       sentinel = Termisu::Cell.new("\u0000", fg: Termisu::Color.default, bg: Termisu::Color.default)
       Termisu::Cell.continuation.key.should_not eq(sentinel.key)

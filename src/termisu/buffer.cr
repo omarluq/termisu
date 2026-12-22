@@ -23,15 +23,12 @@ class Termisu::Buffer
   getter width : Int32
   getter height : Int32
 
-  # Cells are stored structure-of-arrays as packed identity keys (see
-  # Cell#key). The diff scan and write dedup compare bare UInt128s and never
-  # dereference String memory. The grapheme plane holds the String only for
-  # interned (non-ASCII) graphemes — ASCII graphemes are decoded from the key
-  # itself — and is written only when such a cell is drawn. The front buffer
-  # is keys-only: it exists purely for diffing, never for content lookup.
+  # ASCII is fully encoded in the internal key. Non-ASCII keys share a
+  # marker, so retain exact text for each frame until that cell is replaced.
   @front_keys : Array(UInt128)           # Keys currently displayed on screen
   @back_keys : Array(UInt128)            # Keys being written to
-  @graphemes : Array(String)             # Back-buffer plane for interned graphemes
+  @graphemes : Array(String)             # Back-buffer non-ASCII text
+  @front_graphemes : Array(String)       # Last successfully rendered text
   @render_state : RenderState            # Tracks current terminal state for optimization
   @batch_buffer : IO::Memory             # Reusable buffer for character batching
   @row_non_default_counts : Array(Int32) # Number of non-default cells per back-buffer row
@@ -63,6 +60,7 @@ class Termisu::Buffer
     @front_keys = Array(UInt128).new(size, Cell::DEFAULT_KEY)
     @back_keys = Array(UInt128).new(size, Cell::DEFAULT_KEY)
     @graphemes = Array(String).new(size, "")
+    @front_graphemes = Array(String).new(size, "")
     @render_state = RenderState.new
     @batch_buffer = IO::Memory.new(@width) # Pre-sized for typical row batches
     @row_non_default_counts = Array(Int32).new(@height, 0)
@@ -214,6 +212,7 @@ class Termisu::Buffer
 
       row_start = row * @width
       @back_keys.fill(Cell::DEFAULT_KEY, row_start, @width)
+      @graphemes.fill("", row_start, @width)
 
       @row_non_default_counts[row] = 0
       mark_row_damaged_fully(row)
@@ -236,6 +235,7 @@ class Termisu::Buffer
     # Using NUL character as the marker since it's never used in normal rendering.
     # Note: This intentionally uses a width 0 non-continuation key as sentinel.
     @front_keys.fill(INVALID_KEY)
+    @front_graphemes.fill("")
     @render_state.reset
     mark_all_rows_dirty
   end
@@ -314,6 +314,7 @@ class Termisu::Buffer
     new_back = Array(UInt128).new(new_size, Cell::DEFAULT_KEY)
     new_front = Array(UInt128).new(new_size, Cell::DEFAULT_KEY)
     new_graphemes = Array(String).new(new_size, "")
+    new_front_graphemes = Array(String).new(new_size, "")
 
     # Copy existing content (up to new dimensions)
     min_height = Math.min(@height, new_height)
@@ -326,6 +327,7 @@ class Termisu::Buffer
         new_back[new_idx] = @back_keys[old_idx]
         new_front[new_idx] = @front_keys[old_idx]
         new_graphemes[new_idx] = @graphemes[old_idx]
+        new_front_graphemes[new_idx] = @front_graphemes[old_idx]
       end
 
       row_start = row * new_width
@@ -336,6 +338,8 @@ class Termisu::Buffer
           # A clipped front lead cannot match a restored glyph after regrowth.
           new_front[idx] = INVALID_KEY if Cell.key_width(new_front[idx]) == 2
           new_back[idx] = Cell::DEFAULT_KEY if Cell.key_width(new_back[idx]) == 2
+          new_front_graphemes[idx] = "" if new_front[idx] == INVALID_KEY
+          new_graphemes[idx] = "" if new_back[idx] == Cell::DEFAULT_KEY
         end
 
         # Orphan continuation (no leading cell) -> replace with default
@@ -352,6 +356,7 @@ class Termisu::Buffer
     @back_keys = new_back
     @front_keys = new_front
     @graphemes = new_graphemes
+    @front_graphemes = new_front_graphemes
     rebuild_row_non_default_counts
     @dirty_rows = Array(Bool).new(@height, true)
     @dirty_row_list = Array(Int32).new(@height) { |row| row }
@@ -366,7 +371,7 @@ class Termisu::Buffer
   end
 
   # Exact retained-write checks happen before segmentation, width calculation,
-  # String conversion, or grapheme interning. Continuations never match: a
+  # String conversion. Continuations never match: a
   # submission at one must still clear its owner and establish a new lead.
   private def current_cell_matches?(index : Int32, grapheme : String, style_key : UInt128) : Bool
     key = @back_keys.unsafe_fetch(index)
@@ -378,7 +383,7 @@ class Termisu::Buffer
       return Cell.key_grapheme_id(key) == byte if byte < 0x80
     end
 
-    Cell.key_grapheme_interned?(key) && @graphemes.unsafe_fetch(index) == grapheme
+    Cell.key_has_text?(key) && @graphemes.unsafe_fetch(index) == grapheme
   end
 
   private def current_cell_matches?(index : Int32, ch : Char, style_key : UInt128) : Bool
@@ -388,7 +393,7 @@ class Termisu::Buffer
 
     codepoint = ch.ord
     return Cell.key_grapheme_id(key) == codepoint if codepoint < 0x80
-    return false unless Cell.key_grapheme_interned?(key)
+    return false unless Cell.key_has_text?(key)
 
     grapheme = @graphemes.unsafe_fetch(index)
     return false unless grapheme.bytesize == ch.bytesize
@@ -435,12 +440,10 @@ class Termisu::Buffer
   # - dirty row tracking (for selective render diff)
   # - per-row damage ranges (for bounded diff scans)
   #
-  # The grapheme is stored in the plane only when the key says it is interned
-  # (non-ASCII); callers writing ASCII-decodable keys (default, continuation)
-  # pass "" which is never read back.
+  # Only non-ASCII text needs storage outside the key.
   private def assign_back_key(index : Int32, row : Int32, new_key : UInt128, grapheme : String) : Nil
     old_key = @back_keys[index]
-    return if old_key == new_key
+    return if old_key == new_key && (!Cell.key_has_text?(new_key) || @graphemes[index] == grapheme)
 
     old_default = old_key == Cell::DEFAULT_KEY
     new_default = new_key == Cell::DEFAULT_KEY
@@ -451,7 +454,7 @@ class Termisu::Buffer
     @back_keys[index] = new_key
     # unsafe bounds: index is bounds-validated by callers, @graphemes is sized
     # like @back_keys.
-    @graphemes.unsafe_put(index, grapheme) if Cell.key_grapheme_interned?(new_key)
+    @graphemes.unsafe_put(index, Cell.key_has_text?(new_key) ? grapheme : "")
 
     # unsafe bounds: row is always height-validated by callers (see the
     # bounds-safety note on render_row); both arrays are sized @height.
@@ -460,12 +463,12 @@ class Termisu::Buffer
     mark_row_dirty(row)
   end
 
-  # Resolves the grapheme String for a back-buffer cell: interned (non-ASCII)
+  # Resolves the grapheme String for a back-buffer cell: non-ASCII
   # graphemes read the plane, everything else decodes from the key alone
   # (grapheme id is the ASCII byte). Continuation ids (0) only reach this via
   # get_cell, where Cell's constructor normalizes the grapheme to "".
   private def grapheme_for(idx : Int32, key : UInt128) : String
-    if Cell.key_grapheme_interned?(key)
+    if Cell.key_has_text?(key)
       @graphemes.unsafe_fetch(idx)
     else
       ASCII_GRAPHEMES.unsafe_fetch(Cell.key_grapheme_id(key))
@@ -555,7 +558,7 @@ class Termisu::Buffer
   # row_start + @width - 1 full-row marks; dirty_min_idx entries are
   # >= row_start by the same sources, and the sentinels yield an empty scan)
   # and row < @height (dirty_row_list entries and sync_to's height.times are
-  # always height-validated); @front_keys/@back_keys/@graphemes are always
+  # always height-validated); both key and grapheme planes are always
   # sized @width * @height (initialize/resize are the only array assignments).
   # Renderer callbacks must not mutate this buffer reentrantly. If resize is
   # ever made callable from a fiber other than the render fiber, or a
@@ -563,8 +566,7 @@ class Termisu::Buffer
   #
   # Diff scans are bounded to the row's damage range: outside it,
   # back == front by the damage-range invariant, so those cells cannot emit.
-  # The scan compares packed keys only; grapheme Strings are dereferenced
-  # solely for interned graphemes of cells actually emitted.
+  # Only matching non-ASCII keys require a separate text comparison.
   private def render_row(renderer : Renderer, row : Int32, *, diff_only : Bool)
     row_start = row * @width
 
@@ -592,9 +594,14 @@ class Termisu::Buffer
 
   # bounds: see render_row (idx is a caller-validated in-bounds index)
   private def skip_row_cell?(back_key : UInt128, idx : Int32, diff_only : Bool) : Bool
-    return true if diff_only && back_key == @front_keys.unsafe_fetch(idx)
+    return true if diff_only && matches_front?(back_key, idx)
 
     Cell.key_continuation?(back_key)
+  end
+
+  private def matches_front?(key : UInt128, idx : Int32) : Bool
+    return false unless key == @front_keys.unsafe_fetch(idx)
+    !Cell.key_has_text?(key) || @graphemes.unsafe_fetch(idx) == @front_graphemes.unsafe_fetch(idx)
   end
 
   private def render_row_batch(
@@ -615,7 +622,7 @@ class Termisu::Buffer
       idx = row_start + col
       back_key = @back_keys.unsafe_fetch(idx)
 
-      break if diff_only && back_key == @front_keys.unsafe_fetch(idx)
+      break if diff_only && matches_front?(back_key, idx)
 
       if Cell.key_continuation?(back_key)
         col += 1
@@ -624,8 +631,7 @@ class Termisu::Buffer
 
       break if (back_key & Cell::KEY_STYLE_MASK) != batch_style
 
-      # ASCII graphemes are the key's grapheme-id byte; only interned
-      # (non-ASCII) graphemes touch the String plane.
+      # ASCII graphemes are the key's grapheme-id byte.
       gid = Cell.key_grapheme_id(back_key)
       if gid < 0x80
         @batch_buffer.write_byte(gid.to_u8!)
@@ -650,6 +656,7 @@ class Termisu::Buffer
     while col < batch_end
       idx = row_start + col
       @front_keys.unsafe_put(idx, @back_keys.unsafe_fetch(idx))
+      @front_graphemes.unsafe_put(idx, @graphemes.unsafe_fetch(idx))
       col += 1
     end
   end

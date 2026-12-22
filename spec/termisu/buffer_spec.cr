@@ -1,5 +1,11 @@
 require "../spec_helper"
 
+struct Termisu::Cell
+  def self.intern_count_for_spec : Int32
+    @@grapheme_intern_mutex.synchronize { @@grapheme_intern.size }
+  end
+end
+
 private class RenderFaultRenderer < MockRenderer
   enum Phase
     Move
@@ -384,6 +390,49 @@ describe Termisu::Buffer do
   end
 
   describe "#render_to (diff-based rendering)" do
+    it "keeps non-ASCII text local to live frames and cells during churn" do
+      buffer = Termisu::Buffer.new(2, 1)
+      other = Termisu::Buffer.new(1, 1)
+      renderer = MockRenderer.new
+      initial = Termisu::Cell.intern_count_for_spec
+      other.set_cell(0, 0, "a\u0301")
+      held = other.get_cell(0, 0).as(Termisu::Cell)
+      other.set_cell(0, 0, "a\u0302")
+
+      2.times do
+        1024.times do |i|
+          text = "a#{(0x300 + i // 32).chr}#{(0x300 + i % 32).chr}"
+          buffer.set_cell(0, 0, text).should be_true
+          buffer.get_cell(0, 0).as(Termisu::Cell).grapheme.should eq(text)
+        end
+        buffer.render_to(renderer)
+        buffer.clear
+      end
+
+      Termisu::Cell.intern_count_for_spec.should eq(initial)
+      held.grapheme.should eq("a\u0301")
+      other.get_cell(0, 0).as(Termisu::Cell).grapheme.should eq("a\u0302")
+      renderer.write_calls.should eq(["a\u031f\u031f"])
+    end
+
+    it "compares exact non-ASCII text at batch boundaries and after resize" do
+      buffer = Termisu::Buffer.new(2, 1)
+      renderer = MockRenderer.new
+      buffer.set_cell(0, 0, "a\u0301")
+      buffer.set_cell(1, 0, "b\u0301")
+      buffer.render_to(renderer)
+      renderer.write_calls.clear
+
+      buffer.set_cell(0, 0, "a\u0302")
+      buffer.set_cell(1, 0, "b\u0302")
+      buffer.render_to(renderer)
+      buffer.resize(3, 1)
+      buffer.set_cell(1, 0, "b\u0301")
+      buffer.set_cell(1, 0, "b\u0302")
+      buffer.render_to(renderer)
+      renderer.write_calls.should eq(["a\u0302b\u0302"])
+    end
+
     it "only renders changed cells" do
       renderer = MockRenderer.new
       buffer = Termisu::Buffer.new(5, 3)
