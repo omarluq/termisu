@@ -8,7 +8,7 @@
 # Usage: crystal run --release bench/input_readiness_latency.cr -- [samples] [--raw]
 require "../src/termisu"
 
-private def measure_input_latency(samples : Int32) : Array(Int64)
+private def measure_input_latency(samples : Int32) : Array(Float64)
   descriptors = StaticArray(Int32, 2).new(0)
   raise IO::Error.from_errno("pipe") unless LibC.pipe(descriptors) == 0
   read_fd, write_fd = descriptors
@@ -18,7 +18,7 @@ private def measure_input_latency(samples : Int32) : Array(Int64)
     parser = Termisu::Input::Parser.new(reader)
     source = Termisu::Event::Source::Input.new(reader, parser)
     channel = Channel(Termisu::Event::Any).new(1)
-    latencies = Array(Int64).new(samples)
+    latencies = Array(Float64).new(samples)
 
     begin
       source.start(channel)
@@ -27,7 +27,7 @@ private def measure_input_latency(samples : Int32) : Array(Int64)
         raise IO::Error.from_errno("write") unless LibC.write(write_fd, "x".to_unsafe, 1) == 1
         event = channel.receive.as(Termisu::Event::Key)
         raise "unexpected input event" unless event.char == 'x'
-        elapsed = (monotonic_now - started).total_nanoseconds.to_i64
+        elapsed = (monotonic_now - started).total_microseconds
         latencies << elapsed if index >= 100
       end
     ensure
@@ -50,7 +50,7 @@ latencies = measure_input_latency(samples)
 sorted = latencies.sort
 percentile = ->(fraction : Float64) do
   index = ((sorted.size - 1) * fraction).round.to_i
-  sorted[index] / 1_000.0
+  sorted[index]
 end
 
 puts "samples=#{samples} unit=us workload=pipe_write_to_parsed_channel_receive"
