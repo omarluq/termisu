@@ -26,6 +26,16 @@ private def receive_input_key(channel : Channel(Termisu::Event::Any),
   end
 end
 
+private class ObservedInputParser < Termisu::Input::Parser
+  getter parsed = Channel(Termisu::Event::Any).new(4)
+
+  def poll_ready_event : Termisu::Event::Any?
+    event = super
+    @parsed.send(event) if event
+    event
+  end
+end
+
 private class RetainedFragmentParser < Termisu::Input::Parser
   @retained = Channel(Nil).new
 
@@ -774,17 +784,58 @@ describe Termisu::Event::Source::Input do
       end
     end
 
+    it "preserves order across a slow consumer and stops without draining a full channel" do
+      read_fd, write_fd = create_pipe
+      output = Channel(Termisu::Event::Any).new(1)
+      begin
+        reader = Termisu::Reader.new(read_fd)
+        parser = ObservedInputParser.new(reader)
+        source = Termisu::Event::Source::Input.new(reader, parser)
+        source.start(output)
+        LibC.write(write_fd, "abcd".to_unsafe, 4).should eq(4)
+
+        # Release one slot only after the next key has been parsed.
+        receive_input_key(parser.parsed).char.should eq('a')
+        receive_input_key(parser.parsed).char.should eq('b')
+        receive_input_key(output).char.should eq('a')
+        receive_input_key(parser.parsed).char.should eq('c')
+
+        stopped = Channel(Nil).new(1)
+        spawn do
+          source.stop
+          stopped.send(nil)
+        end
+        select
+        when stopped.receive
+        when timeout(500.milliseconds)
+          fail "Input.stop waited for the consumer to drain the full channel"
+        end
+
+        source.prepare_raw_handoff.should be_false
+        receive_input_key(output).char.should eq('b')
+        source.start(output)
+        receive_input_key(output).char.should eq('c')
+        receive_input_key(output).char.should eq('d')
+      ensure
+        output.close
+        source.try(&.stop)
+        reader.try(&.close)
+        LibC.close(read_fd)
+        LibC.close(write_fd)
+      end
+    end
+
     it "keeps an event blocked by backpressure for the restarted fiber" do
       read_fd, write_fd = create_pipe
       begin
         reader = Termisu::Reader.new(read_fd)
-        parser = Termisu::Input::Parser.new(reader)
+        parser = ObservedInputParser.new(reader)
         source = Termisu::Event::Source::Input.new(reader, parser)
         blocked_channel = Channel(Termisu::Event::Any).new
 
         source.start(blocked_channel)
         LibC.write(write_fd, "x".to_unsafe, 1)
-        sleep 20.milliseconds # let the parser reach the blocked channel send
+        receive_input_key(parser.parsed).char.should eq('x')
 
         fiber = source.@fiber || fail "input fiber not started"
         source.stop
