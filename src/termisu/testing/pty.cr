@@ -28,8 +28,9 @@ module Termisu::Testing
     getter process : Process
 
     getter? closed = false
-    @exit_code : Int32? = nil
-    @reaped = false
+    @finished = Channel(Nil).new
+    @status : Process::Status?
+    @wait_error : Exception?
 
     # Spawns *command* (with *args*) on a fresh PTY sized *cols* x *rows*.
     def initialize(
@@ -76,6 +77,15 @@ module Termisu::Testing
       # The child holds its own dup'd copies; close the parent's slave so the
       # master reports EOF once the child exits.
       slave.close
+
+      # Process#wait consumes the status once. Broadcast completion to all callers.
+      spawn(name: "termisu-pty-wait") do
+        @status = @process.wait
+      rescue error
+        @wait_error = error
+      ensure
+        @finished.close
+      end
     end
 
     # Writes input bytes to the child, flushing immediately (keystrokes must not
@@ -96,11 +106,23 @@ module Termisu::Testing
     end
 
     # Waits for the child to exit and returns its exit code (nil if signalled).
-    # Cached; intended to be called after the master reports EOF.
     def reap : Int32?
-      return @exit_code if @reaped
-      @reaped = true
-      @exit_code = (@process.wait.exit_code rescue nil)
+      @finished.receive?
+      status.exit_code?
+    end
+
+    private def status : Process::Status
+      @wait_error.try { |error| raise error }
+      @status || raise "Missing PTY child status"
+    end
+
+    private def wait_for_exit(timeout : Time::Span) : Process::Status?
+      select
+      when @finished.receive?
+        status
+      when timeout(timeout)
+        nil
+      end
     end
 
     # Hangs up the child and releases the master fd. Idempotent.
@@ -108,12 +130,21 @@ module Termisu::Testing
       return if @closed
       @closed = true
       begin
-        @process.signal(Signal::HUP) unless @process.terminated?
-      rescue
-        # already gone / not signalable
+        signal_child(Signal::HUP)
+      ensure
+        @master.close rescue nil
       end
-      @master.close rescue nil
-      reap
+      return if wait_for_exit(250.milliseconds)
+
+      signal_child(Signal::KILL)
+      wait_for_exit(2.seconds) || raise IO::TimeoutError.new("PTY child #{@process.pid} did not exit after SIGKILL")
+    end
+
+    private def signal_child(signal : Signal) : Nil
+      @process.signal(signal) unless @finished.closed? || @process.terminated?
+    rescue error
+      # The child can exit between the check and the signal.
+      raise error unless @finished.closed? || @process.terminated?
     end
 
     # Path to the compiled `ctty-exec` shim. Honors `TERMISU_CTTY_EXEC`; otherwise
