@@ -1,8 +1,27 @@
 require "../spec_helper"
 require "../../bench/suites/buffer_suite"
+require "../../bench/suites/terminal_suite"
 
 private def fast_bench_config
   Termisu::Bench::BenchConfig.new(5, 50.microseconds)
+end
+
+describe Termisu::Bench::TerminalSuite do
+  it "measures two real transitions, including reset and both colors on fallback" do
+    results = Termisu::Bench::TerminalSuite.run(fast_bench_config).first.results
+    reset = Termisu::Terminfo.new.reset_attrs_seq
+    expected = {
+      "Terminal SGR"          => "\e[1;38;2;128;64;200m\e[22;31m",
+      "Terminal CUP"          => "\e[24;80H\e[1;1H",
+      "Renderer fallback SGR" => "\e[1m\e[38;2;128;64;200m#{reset}\e[31m\e[44m",
+    }
+    results.map(&.name).should eq(expected.keys)
+    results.each do |result|
+      result.samples.each do |sample|
+        sample.metrics.emitted_bytes.should eq(expected[result.name].bytesize * sample.iterations.to_u64)
+      end
+    end
+  end
 end
 
 describe Termisu::Bench::BenchSink do
