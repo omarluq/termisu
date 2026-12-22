@@ -291,6 +291,13 @@ export class Termisu {
   ): boolean {
     this.assertAlive();
     const value = asNumber(this.native.symbols[symbolName](this.handle) as number | bigint);
+    if (value === 0) {
+      const message = this.getLastError();
+      if (message) {
+        const status = message === "Invalid handle" ? Status.InvalidHandle : Status.Error;
+        throw new TermisuError(status, message, symbolName);
+      }
+    }
     return value !== 0;
   }
 

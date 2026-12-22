@@ -20,6 +20,25 @@ function readLastError(native: ReturnType<typeof loadNative>): string {
 }
 
 describe("FFI integration", () => {
+  it("distinguishes disabled modes from closed and destroyed handles in a PTY", async () => {
+    let output = "";
+    const child = Bun.spawn([process.execPath, `${import.meta.dir}/live.ts`], {
+      terminal: {
+        cols: 80,
+        rows: 24,
+        data(_, bytes) {
+          output += bytes.toString();
+        },
+      },
+      timeout: 4000,
+    });
+    try {
+      expect(await child.exited, output).toBe(0);
+    } finally {
+      child.terminal?.close();
+    }
+  });
+
   it("exposes ABI version through Termisu wrapper", () => {
     expect(Termisu.abiVersion()).toBe(2);
   });
