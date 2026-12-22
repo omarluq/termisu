@@ -951,6 +951,7 @@ class Termisu::Terminal < Termisu::Renderer
   #   Flags: 1=disambiguate, 2=report_event_types, 4=report_alternate_keys
   #         8=report_all_keys, 16=report_text
   KITTY_KEYBOARD_ENABLE  = "\e[>17u" # disambiguate + report_text (safer for Hangul IME compose than 31u)
+  KITTY_KEYBOARD_SET     = "\e[=17u" # Replace flags without pushing
   KITTY_KEYBOARD_DISABLE = "\e[<u"   # Pop keyboard mode
 
   # modifyOtherKeys (xterm, widely supported):
@@ -1098,10 +1099,12 @@ class Termisu::Terminal < Termisu::Renderer
 
   private def apply_terminal_state
     apply_mouse_state @mouse_enabled
-    apply_enhanced_keyboard_state @enhanced_keyboard
-    # Guarded, unlike the two above: a caller that never asked for bracketed
-    # paste must not see 2004h/2004l on the wire at all, and re-asserting "off"
-    # would clobber the mode for an embedding application that set it itself.
+    # Set flags in place: a push would leak a frame and a pop could consume the caller's.
+    if @enhanced_keyboard
+      write(KITTY_KEYBOARD_SET)
+      write(MODIFY_OTHER_KEYS_ENABLE)
+    end
+    # Re-asserting "off" would clobber bracketed paste set by an embedding application.
     apply_bracketed_paste_state true if @bracketed_paste
   end
 
