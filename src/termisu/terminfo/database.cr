@@ -43,6 +43,8 @@ class Termisu::Terminfo::Database
   #
   # Raises an exception if no database is found in any location.
   def load : Bytes
+    raise ArgumentError.new("Invalid terminfo database name") unless valid_name?
+
     Log.trace { "Searching for terminfo database: #{@name}" }
     each_search_path do |base|
       if data = try_path(base)
@@ -51,6 +53,11 @@ class Termisu::Terminfo::Database
     end
 
     raise "Could not find terminfo database for #{@name}"
+  end
+
+  private def valid_name? : Bool
+    return false unless @name[0]?.try(&.ascii_alphanumeric?)
+    @name.each_char.all? { |char| char.ascii_alphanumeric? || "-+._".includes?(char) }
   end
 
   private def each_search_path(& : String ->) : Nil

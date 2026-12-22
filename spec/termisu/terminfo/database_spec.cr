@@ -14,6 +14,32 @@ describe Termisu::Terminfo::Database do
   end
 
   describe "#load" do
+    it "rejects invalid names before trying any database path" do
+      names = ["", ".", "..", "../xterm", "/xterm", "x/y", ".hidden", "x\\term", "C:xterm", "x\0term", "x\nterm", "x term"]
+      names.each do |name|
+        expect_raises(ArgumentError, "Invalid terminfo database name") do
+          Termisu::Terminfo::Database.new(name).load
+        end
+      end
+    end
+
+    it "uses builtins instead of reading a database outside TERMINFO" do
+      data = create_sparse_terminfo_data({"clear" => "outside"})
+      with_mock_terminfo_database("xterm", data) do
+        ENV["TERMINFO"] = File.join(ENV["TERMINFO"], "x")
+        ENV["TERM"] = "../x/xterm"
+        Termisu::Terminfo.new.clear_screen_seq.should eq("\e[H\e[2J")
+      end
+    end
+
+    it "loads names with common terminal and capability suffixes" do
+      %w(xterm-256color screen.xterm-256color xterm+sl Eterm_color 9term).each do |name|
+        with_mock_terminfo_database(name, name.to_slice) do
+          Termisu::Terminfo::Database.new(name).load.should eq(name.to_slice)
+        end
+      end
+    end
+
     context "with standard terminfo locations" do
       it "raises error when terminal database not found" do
         db = Termisu::Terminfo::Database.new("nonexistent-terminal-xyz")
