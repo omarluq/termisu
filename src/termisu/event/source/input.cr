@@ -627,6 +627,9 @@ class Termisu::Event::Source::Input < Termisu::Event::Source
         # Some PTYs report EIO rather than a zero-byte read after HUP. Trailing
         # bytes were drained first; remain cancellably parked like ordinary EOF.
         raise error unless descriptor_closed
+        {% unless flag?(:win32) %}
+          raise error unless error.errno == Errno::EIO
+        {% end %}
         next
       end
 

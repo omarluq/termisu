@@ -162,6 +162,12 @@ private class ParserCountingReader < Termisu::Reader
   end
 end
 
+private class InterruptedPasteReader < ParserCountingReader
+  def read_byte(timeout_ms : Int32) : UInt8?
+    super || raise Termisu::IOError.read_failed(Errno::EBADF)
+  end
+end
+
 private class ParserClockProbe < Termisu::Input::Parser
   getter clock_reads = 0
 
@@ -1111,6 +1117,17 @@ describe Termisu::Input::Parser do
         blocking_parser.poll_event.as(Termisu::Event::Key).key.should eq(Termisu::Input::Key::LowerA)
         blocking_parser.clock_reads.should eq(2)
         blocking_reader.waits.should eq([Int32::MAX])
+      end
+
+      it "preserves the probe and propagates unrelated read failures" do
+        reader = InterruptedPasteReader.new("\e[200~\e[20".to_slice)
+        parser = Termisu::Input::Parser.new(reader)
+        parser.poll_ready_event.as(Termisu::Event::Key).key.should eq(Termisu::Input::Key::PasteStart)
+        error = expect_raises(Termisu::IOError) { parser.poll_ready_event }
+        error.errno.should eq(Errno::EBADF)
+        reader.append("1~".to_slice)
+        parser.poll_ready_event.as(Termisu::Event::Key).key.should eq(Termisu::Input::Key::PasteEnd)
+        parser.prepare_raw_handoff.should be_true
       end
 
       it "keeps the paste-tail deadline across zero-timeout polls and recovers after expiry" do
