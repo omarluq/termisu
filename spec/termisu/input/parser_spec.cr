@@ -689,6 +689,17 @@ describe Termisu::Input::Parser do
         ])
       end
 
+      it "decodes UTF-8 wholly or partly replayed after a literal ESC" do
+        {"éabc", "abcd界"}.each do |content|
+          events = parse_events("\e[200~\e#{content}\e[201~".to_slice, content.size + 3)
+          keys = events.map(&.as(Termisu::Event::Key))
+          keys.first.key.should eq(Termisu::Input::Key::PasteStart)
+          keys[1].key.should eq(Termisu::Input::Key::Escape)
+          keys[2...-1].map(&.char).should eq(content.chars)
+          keys.last.key.should eq(Termisu::Input::Key::PasteEnd)
+        end
+      end
+
       # Inside a paste an escape is content, not a keystroke to interpret: the bytes come
       # back exactly as they arrived. This is what makes the boundary uncorruptible — a
       # CSI in the pasted text can no longer consume the marker that follows it.

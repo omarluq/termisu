@@ -441,11 +441,11 @@ class Termisu::Input::Parser
   # deadline. Reader deliberately checks its internal buffer before the timeout,
   # which keeps zero-timeout polling useful for complete, already-buffered input.
   private def read_parse_byte(max_wait_ms : Int32? = nil) : UInt8?
-    @reader.read_byte(parse_wait_ms(max_wait_ms))
+    @pending.shift? || @reader.read_byte(parse_wait_ms(max_wait_ms))
   end
 
   private def peek_parse_byte(max_wait_ms : Int32? = nil) : UInt8?
-    @reader.peek_byte(parse_wait_ms(max_wait_ms))
+    @pending.first? || @reader.peek_byte(parse_wait_ms(max_wait_ms))
   end
 
   private def parse_wait_ms(max_wait_ms : Int32?) : Int32
