@@ -1,9 +1,23 @@
 require "../../../src/termisu"
 
 {% if flag?(:win32) %}
-  def console_mode(handle : LibC::HANDLE) : UInt32
-    raise "GetConsoleMode failed" if LibC.GetConsoleMode(handle, out mode) == 0
-    mode
+  # Standard streams need not be console handles. Sample the attached devices directly.
+  def console_mode(name : String) : UInt32
+    path = name.to_utf16
+    handle = LibC.CreateFileW(path, LibC::GENERIC_READ | LibC::GENERIC_WRITE,
+      LibC::FILE_SHARE_READ | LibC::FILE_SHARE_WRITE, nil, LibC::OPEN_EXISTING, 0_u32, nil)
+    raise IO::Error.from_winerror("CreateFileW(#{name})") if handle == LibC::INVALID_HANDLE_VALUE
+
+    begin
+      raise IO::Error.from_winerror("GetConsoleMode(#{name})") if LibC.GetConsoleMode(handle, out mode) == 0
+      mode
+    ensure
+      raise IO::Error.from_winerror("CloseHandle(#{name})") if LibC.CloseHandle(handle) == 0
+    end
+  end
+
+  def console_modes : {UInt32, UInt32}
+    {console_mode("CONIN$"), console_mode("CONOUT$")}
   end
 
   def frame(term : Termisu, text : String, x : Int32, y : Int32) : Nil
@@ -18,9 +32,7 @@ require "../../../src/termisu"
     raise "expected #{char}, got #{event.inspect}" unless event.as?(Termisu::Event::Key).try(&.char) == char
   end
 
-  input = LibC.GetStdHandle(LibC::STD_INPUT_HANDLE)
-  output = LibC.GetStdHandle(LibC::STD_OUTPUT_HANDLE)
-  modes = {console_mode(input), console_mode(output)}
+  modes = console_modes
   term = Termisu.new
   begin
     raise "unexpected startup size #{term.size}" unless term.size == {80, 24}
@@ -36,7 +48,8 @@ require "../../../src/termisu"
   ensure
     term.close
   end
-  raise "console modes not restored" unless {console_mode(input), console_mode(output)} == modes
+  restored = console_modes
+  raise "console modes not restored: expected #{modes}, got #{restored}" unless restored == modes
 {% else %}
   raise "requires Windows ConPTY"
 {% end %}
