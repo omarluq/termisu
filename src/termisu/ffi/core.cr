@@ -247,25 +247,11 @@ module Termisu::FFI
   end
 
   def self.last_error_length : UInt64
-    ErrorState.current.to_slice.size.to_u64
+    ErrorState.length
   end
 
   def self.copy_last_error(buffer : UInt8*, buffer_len : UInt64) : UInt64
-    return 0_u64 if buffer.null? || buffer_len == 0_u64
-
-    message = ErrorState.current
-    bytes = message.to_slice
-    writable = buffer_len - 1_u64
-    max_copy = bytes.size.to_u64
-    to_copy_u64 = writable < max_copy ? writable : max_copy
-    to_copy = to_copy_u64.to_i
-
-    if to_copy > 0
-      buffer.copy_from(bytes.to_unsafe, to_copy)
-    end
-
-    buffer[to_copy] = 0_u8
-    to_copy_u64
+    ErrorState.copy_to(buffer, buffer_len)
   end
 
   def self.clear_error_message : Nil
