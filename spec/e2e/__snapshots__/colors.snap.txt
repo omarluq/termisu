@@ -198,10 +198,12 @@ r24 c0 "T" fg=ansi8(7) bg=ansi256(16) attr=None
 r24 c1 "e" fg=ansi8(7) bg=ansi256(24) attr=None
 r24 c2 "x" fg=ansi8(7) bg=ansi256(32) attr=None
 r24 c3 "t" fg=ansi8(7) bg=ansi256(40) attr=None
+r24 c4 " " fg=ansi8(7) bg=ansi256(48) attr=None
 r24 c5 "w" fg=ansi8(7) bg=ansi256(56) attr=None
 r24 c6 "i" fg=ansi8(7) bg=ansi256(64) attr=None
 r24 c7 "t" fg=ansi8(7) bg=ansi256(72) attr=None
 r24 c8 "h" fg=ansi8(7) bg=ansi256(80) attr=None
+r24 c9 " " fg=ansi8(7) bg=ansi256(88) attr=None
 r24 c10 "b" fg=ansi8(7) bg=ansi256(96) attr=None
 r24 c11 "a" fg=ansi8(7) bg=ansi256(104) attr=None
 r24 c12 "c" fg=ansi8(7) bg=ansi256(112) attr=None

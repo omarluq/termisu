@@ -133,6 +133,30 @@ describe Termisu::Testing::Screen do
     s.row_text(0).rstrip.should eq("OK")
   end
 
+  it "reports trailing space backgrounds but ignores default padding" do
+    s = screen(5, 1)
+    s.feed("A")
+    plain = s.to_styled_s
+    s.feed("   ")
+    s.to_styled_s.should eq(plain)
+    s.feed("\e[1;2H\e[41m ")
+    red = s.to_styled_s
+    red.should contain(%(r0 c1 " " fg=default bg=ansi8(1) attr=None))
+    s.feed("\e[1;2H\e[44m ")
+    s.to_styled_s.should_not eq(red)
+    s.to_styled_s.should contain(%(r0 c1 " " fg=default bg=ansi8(4) attr=None))
+  end
+
+  it "records visible space attributes but not foreground alone" do
+    s = screen(4, 1)
+    s.feed("\e[31m \e[4m \e[0;7m \e[0;9m ")
+    snapshot = s.to_styled_s
+    snapshot.should_not contain("r0 c0")
+    snapshot.should contain("r0 c1 ")
+    snapshot.should contain("r0 c2 ")
+    snapshot.should contain("r0 c3 ")
+  end
+
   it "produces a styled snapshot capturing per-cell fg and attributes" do
     s = screen(10, 2)
     s.feed("\e[31;1mAB\e[0m\e[32mC")

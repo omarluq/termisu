@@ -60,133 +60,133 @@ r12 c19-81 "┌───┐┌──┐┌──┐┌──┐┌──┐┌�
 r13 c19 "│" fg=ansi256(240) bg=default attr=None
 r13 c20-22 "Esc" fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c23-24 "││" fg=ansi256(240) bg=default attr=None
-r13 c25 "`" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c25-26 "` " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c27-28 "││" fg=ansi256(240) bg=default attr=None
-r13 c29 "1" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c29-30 "1 " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c31-32 "││" fg=ansi256(240) bg=default attr=None
-r13 c33 "2" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c33-34 "2 " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c35-36 "││" fg=ansi256(240) bg=default attr=None
-r13 c37 "3" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c37-38 "3 " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c39-40 "││" fg=ansi256(240) bg=default attr=None
-r13 c41 "4" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c41-42 "4 " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c43-44 "││" fg=ansi256(240) bg=default attr=None
-r13 c45 "5" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c45-46 "5 " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c47-48 "││" fg=ansi256(240) bg=default attr=None
-r13 c49 "6" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c49-50 "6 " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c51-52 "││" fg=ansi256(240) bg=default attr=None
-r13 c53 "7" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c53-54 "7 " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c55-56 "││" fg=ansi256(240) bg=default attr=None
-r13 c57 "8" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c57-58 "8 " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c59-60 "││" fg=ansi256(240) bg=default attr=None
-r13 c61 "9" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c61-62 "9 " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c63-64 "││" fg=ansi256(240) bg=default attr=None
-r13 c65 "0" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c65-66 "0 " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c67-68 "││" fg=ansi256(240) bg=default attr=None
-r13 c69 "-" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c69-70 "- " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c71-72 "││" fg=ansi256(240) bg=default attr=None
-r13 c73 "=" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c73-74 "= " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c75-76 "││" fg=ansi256(240) bg=default attr=None
-r13 c78 "⌫" fg=ansi8(7) bg=ansi256(236) attr=None
+r13 c77-80 " ⌫  " fg=ansi8(7) bg=ansi256(236) attr=None
 r13 c81 "│" fg=ansi256(240) bg=default attr=None
 r14 c19-81 "└───┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└────┘" fg=ansi256(240) bg=default attr=None
 r15 c19-78 "┌────┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌────┐" fg=ansi256(240) bg=default attr=None
 r16 c19 "│" fg=ansi256(240) bg=default attr=None
-r16 c21 "⇥" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c20-23 " ⇥  " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c24-25 "││" fg=ansi256(240) bg=default attr=None
-r16 c26 "Q" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c26-27 "Q " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c28-29 "││" fg=ansi256(240) bg=default attr=None
-r16 c30 "W" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c30-31 "W " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c32-33 "││" fg=ansi256(240) bg=default attr=None
-r16 c34 "E" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c34-35 "E " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c36-37 "││" fg=ansi256(240) bg=default attr=None
-r16 c38 "R" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c38-39 "R " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c40-41 "││" fg=ansi256(240) bg=default attr=None
-r16 c42 "T" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c42-43 "T " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c44-45 "││" fg=ansi256(240) bg=default attr=None
-r16 c46 "Y" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c46-47 "Y " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c48-49 "││" fg=ansi256(240) bg=default attr=None
-r16 c50 "U" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c50-51 "U " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c52-53 "││" fg=ansi256(240) bg=default attr=None
-r16 c54 "I" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c54-55 "I " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c56-57 "││" fg=ansi256(240) bg=default attr=None
-r16 c58 "O" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c58-59 "O " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c60-61 "││" fg=ansi256(240) bg=default attr=None
-r16 c62 "P" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c62-63 "P " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c64-65 "││" fg=ansi256(240) bg=default attr=None
-r16 c66 "[" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c66-67 "[ " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c68-69 "││" fg=ansi256(240) bg=default attr=None
-r16 c70 "]" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c70-71 "] " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c72-73 "││" fg=ansi256(240) bg=default attr=None
-r16 c75 "\\" fg=ansi8(7) bg=ansi256(236) attr=None
+r16 c74-77 " \\  " fg=ansi8(7) bg=ansi256(236) attr=None
 r16 c78 "│" fg=ansi256(240) bg=default attr=None
 r17 c19-78 "└────┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└────┘" fg=ansi256(240) bg=default attr=None
 r18 c19-78 "┌─────┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌───────┐" fg=ansi256(240) bg=default attr=None
 r19 c19 "│" fg=ansi256(240) bg=default attr=None
-r19 c22 "⇪" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c20-24 "  ⇪  " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c25-26 "││" fg=ansi256(240) bg=default attr=None
-r19 c27 "A" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c27-28 "A " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c29-30 "││" fg=ansi256(240) bg=default attr=None
-r19 c31 "S" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c31-32 "S " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c33-34 "││" fg=ansi256(240) bg=default attr=None
-r19 c35 "D" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c35-36 "D " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c37-38 "││" fg=ansi256(240) bg=default attr=None
-r19 c39 "F" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c39-40 "F " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c41-42 "││" fg=ansi256(240) bg=default attr=None
-r19 c43 "G" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c43-44 "G " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c45-46 "││" fg=ansi256(240) bg=default attr=None
-r19 c47 "H" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c47-48 "H " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c49-50 "││" fg=ansi256(240) bg=default attr=None
-r19 c51 "J" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c51-52 "J " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c53-54 "││" fg=ansi256(240) bg=default attr=None
-r19 c55 "K" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c55-56 "K " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c57-58 "││" fg=ansi256(240) bg=default attr=None
-r19 c59 "L" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c59-60 "L " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c61-62 "││" fg=ansi256(240) bg=default attr=None
-r19 c63 ";" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c63-64 "; " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c65-66 "││" fg=ansi256(240) bg=default attr=None
-r19 c67 "'" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c67-68 "' " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c69-70 "││" fg=ansi256(240) bg=default attr=None
-r19 c74 "⏎" fg=ansi8(7) bg=ansi256(236) attr=None
+r19 c71-77 "   ⏎   " fg=ansi8(7) bg=ansi256(236) attr=None
 r19 c78 "│" fg=ansi256(240) bg=default attr=None
 r20 c19-78 "└─────┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└───────┘" fg=ansi256(240) bg=default attr=None
 r21 c19-78 "┌───────┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌─────────┐" fg=ansi256(240) bg=default attr=None
 r22 c19 "│" fg=ansi256(240) bg=default attr=None
-r22 c23 "⇧" fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c20-26 "   ⇧   " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c27-28 "││" fg=ansi256(240) bg=default attr=None
-r22 c29 "Z" fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c29-30 "Z " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c31-32 "││" fg=ansi256(240) bg=default attr=None
-r22 c33 "X" fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c33-34 "X " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c35-36 "││" fg=ansi256(240) bg=default attr=None
-r22 c37 "C" fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c37-38 "C " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c39-40 "││" fg=ansi256(240) bg=default attr=None
-r22 c41 "V" fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c41-42 "V " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c43-44 "││" fg=ansi256(240) bg=default attr=None
-r22 c45 "B" fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c45-46 "B " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c47-48 "││" fg=ansi256(240) bg=default attr=None
-r22 c49 "N" fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c49-50 "N " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c51-52 "││" fg=ansi256(240) bg=default attr=None
-r22 c53 "M" fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c53-54 "M " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c55-56 "││" fg=ansi256(240) bg=default attr=None
-r22 c57 "," fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c57-58 ", " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c59-60 "││" fg=ansi256(240) bg=default attr=None
-r22 c61 "." fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c61-62 ". " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c63-64 "││" fg=ansi256(240) bg=default attr=None
-r22 c65 "/" fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c65-66 "/ " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c67-68 "││" fg=ansi256(240) bg=default attr=None
-r22 c73 "⇧" fg=ansi8(7) bg=ansi256(236) attr=None
+r22 c69-77 "    ⇧    " fg=ansi8(7) bg=ansi256(236) attr=None
 r22 c78 "│" fg=ansi256(240) bg=default attr=None
 r23 c19-78 "└───────┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└──┘└─────────┘" fg=ansi256(240) bg=default attr=None
 r24 c19-80 "┌──────┐┌──────┐┌────────────────────────────┐┌──────┐┌──────┐" fg=ansi256(240) bg=default attr=None
 r25 c19 "│" fg=ansi256(240) bg=default attr=None
-r25 c21-24 "Ctrl" fg=ansi8(7) bg=ansi256(236) attr=None
+r25 c20-25 " Ctrl " fg=ansi8(7) bg=ansi256(236) attr=None
 r25 c26-27 "││" fg=ansi256(240) bg=default attr=None
-r25 c29-31 "Alt" fg=ansi8(7) bg=ansi256(236) attr=None
+r25 c28-33 " Alt  " fg=ansi8(7) bg=ansi256(236) attr=None
 r25 c34-35 "││" fg=ansi256(240) bg=default attr=None
-r25 c49 "␣" fg=ansi8(7) bg=ansi256(236) attr=None
+r25 c36-63 "             ␣              " fg=ansi8(7) bg=ansi256(236) attr=None
 r25 c64-65 "││" fg=ansi256(240) bg=default attr=None
-r25 c67-69 "Alt" fg=ansi8(7) bg=ansi256(236) attr=None
+r25 c66-71 " Alt  " fg=ansi8(7) bg=ansi256(236) attr=None
 r25 c72-73 "││" fg=ansi256(240) bg=default attr=None
-r25 c75-78 "Ctrl" fg=ansi8(7) bg=ansi256(236) attr=None
+r25 c74-79 " Ctrl " fg=ansi8(7) bg=ansi256(236) attr=None
 r25 c80 "│" fg=ansi256(240) bg=default attr=None
 r26 c19-80 "└──────┘└──────┘└────────────────────────────┘└──────┘└──────┘" fg=ansi256(240) bg=default attr=None
 r28 c21-26 "Mouse:" fg=ansi8(6) bg=default attr=None
