@@ -5,6 +5,8 @@ on:
     paths:
       - "src/**/*.cr"
       - "spec/termisu/system/console_spec.cr"
+      - "spec/support/windows/conpty_probe.cr"
+      - ".github/scripts/conpty-host.c"
       - ".github/scripts/windows-console-probe.ps1"
       - ".github/workflows/windows-console.yml"
       - ".github/actions/setup-crystal/action.yml"
@@ -13,6 +15,8 @@ on:
     paths:
       - "src/**/*.cr"
       - "spec/termisu/system/console_spec.cr"
+      - "spec/support/windows/conpty_probe.cr"
+      - ".github/scripts/conpty-host.c"
       - ".github/scripts/windows-console-probe.ps1"
       - ".github/workflows/windows-console.yml"
       - ".github/actions/setup-crystal/action.yml"
@@ -60,3 +64,31 @@ jobs:
           path: ${{ runner.temp }}/windows-console-probe
           if-no-files-found: warn
           retention-days: 7
+  conpty:
+    name: ConPTY contracts
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-crystal
+        with:
+          crystal-version: "1.22.3"
+          install-shards: "false"
+      - name: Build ConPTY host and facade probe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path bin | Out-Null
+          clang -std=c11 -Wall -Werror .github/scripts/conpty-host.c -o bin/conpty-host.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          crystal build spec/support/windows/conpty_probe.cr -o bin/conpty-probe.exe --error-on-warnings
+      - name: Exercise a fresh pseudoconsole
+        shell: pwsh
+        run: |
+          $hostProcess = Start-Process -FilePath .\bin\conpty-host.exe -NoNewWindow -PassThru
+          if (!$hostProcess.WaitForExit(45000)) {
+            $hostProcess.Kill($true)
+            throw 'ConPTY host timed out'
+          }
+          exit $hostProcess.ExitCode
