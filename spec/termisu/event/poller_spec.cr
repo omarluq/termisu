@@ -26,6 +26,46 @@ describe Termisu::Event::Poller do
     end
   end
 
+  {% if flag?(:linux) || flag?(:darwin) || flag?(:freebsd) || flag?(:openbsd) %}
+    it "can acquire and close a native poller when logging fails" do
+      with_raising_lifecycle_logs do
+        poller = Termisu::Event::Poller.create
+        poller.close
+        poller.wait(0.seconds).should be_nil
+      end
+    end
+
+    it "preserves timer registration and removal when logging fails" do
+      poller = Termisu::Event::Poller.create
+      with_raising_lifecycle_logs do
+        handle = poller.add_timer(1.second, repeating: false)
+        poller.modify_timer(handle, 5.milliseconds)
+        poller.wait(1.second).try(&.timer_handle).should eq(handle)
+        poller.remove_timer(handle)
+        expect_raises(ArgumentError) { poller.modify_timer(handle, 1.second) }
+      end
+    ensure
+      poller.try &.close
+    end
+
+    it "preserves fd registration and removal when logging fails" do
+      poller = Termisu::Event::Poller.create
+      reader, writer = IO.pipe
+      with_raising_lifecycle_logs do
+        poller.register_fd(reader.fd, Termisu::Event::Poller::FDEvents::Read)
+        writer.print("test")
+        writer.flush
+        poller.wait(1.second).try(&.fd).should eq(reader.fd)
+        poller.unregister_fd(reader.fd)
+        poller.wait(0.seconds).should be_nil
+      end
+    ensure
+      poller.try &.close
+      reader.try &.close
+      writer.try &.close
+    end
+  {% end %}
+
   describe Termisu::Event::Poller::FDEvents do
     it "supports flags enum operations" do
       events = Termisu::Event::Poller::FDEvents::Read | Termisu::Event::Poller::FDEvents::Write

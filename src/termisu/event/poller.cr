@@ -180,6 +180,12 @@ abstract class Termisu::Event::Poller
   # Safe to call multiple times (idempotent).
   abstract def close : Nil
 
+  private def poller_debug(&) : Nil
+    Termisu::Logs::Event.debug { yield }
+  rescue
+    # Diagnostics must not interrupt registration or cleanup of native descriptors.
+  end
+
   # Creates the optimal poller for the current platform.
   #
   # Returns:
