@@ -29,9 +29,10 @@ The event loop shares one FIFO channel across sources (32 slots by default).
 Events arrive in enqueue order, not necessarily in the order different sources
 observed them. When the channel fills:
 
-- **Input** waits for space before parsing the next event. If stopping cancels
-  the send, the source retries that event first on restart. Events already in
-  the channel stay there.
+- **Input** parses one event, then waits for space to deliver it before
+  parsing another. If stopping cancels the send, Input keeps the event and
+  retries it first on restart. While that event is pending, `with_raw_input`
+  raises `Termisu::InputOwnershipError`. Events already in the channel stay there.
 - **Resize** waits for space, but stopping cancels the pending send. Resize
   signals coalesce, and polling samples the current size, so intermediate sizes
   may never be observed.
