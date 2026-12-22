@@ -1,7 +1,7 @@
 # Entry point for code coverage analysis.
 #
-# This file requires all specs to build a single binary for kcov.
-# Usage: crystal build run_specs.cr -o bin/run_specs
-#
-# See: .github/workflows/coverage.yml
-require "./spec/**"
+# Run via bin/hace coverage so the native E2E binaries are built first.
+# Do not import spec/fixtures: those programs execute at top level.
+require "./spec/termisu_spec"
+require "./spec/termisu/**"
+require "./spec/e2e/**"

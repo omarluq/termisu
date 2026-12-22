@@ -20,9 +20,9 @@ tasks:
     phony: true
     always_run: true
     commands: |
-      mkdir -p bin
+      bin/hace e2e:build
       crystal build run_specs.cr -o bin/run_specs
-      TERM=xterm-256color unbuffer kcov --clean --include-path=./src ./coverage ./bin/run_specs
+      TERMISU_CTTY_EXEC="$PWD/bin/ctty-exec" TERM=xterm-256color unbuffer kcov --clean --include-path=./src ./coverage ./bin/run_specs
   demo:
     description: Run demo example
     phony: true
@@ -101,7 +101,7 @@ tasks:
     commands: |
       rm -rf bin/termisu bin/bench bin/profile lib .crystal {{PROFILE_DIR}}
   all:
-    description: Format, lint, and test
+    description: Format, lint, typecheck and run unit specs (excludes e2e, c:test and js:test)
     default: true
     phony: true
     always_run: true
@@ -376,13 +376,13 @@ tasks:
       crystal build examples/keyboard_and_mouse.cr -o bin/kmd --release
       crystal build examples/animation.cr -o bin/animation --release
       crystal build tests/fixtures/input_ownership.cr -o bin/input-ownership-fixture --release
+      crystal build src/termisu/testing/ctty_exec.cr -o bin/ctty-exec
   e2e:
     description: Build examples and run the Crystal-native E2E suite (spec/e2e)
     phony: true
     always_run: true
     commands: |
       bin/hace e2e:build
-      crystal build src/termisu/testing/ctty_exec.cr -o bin/ctty-exec
       TERMISU_CTTY_EXEC="$PWD/bin/ctty-exec" crystal spec spec/e2e
   e2e:update:
     description: Regenerate the committed E2E snapshots
@@ -390,7 +390,6 @@ tasks:
     always_run: true
     commands: |
       bin/hace e2e:build
-      crystal build src/termisu/testing/ctty_exec.cr -o bin/ctty-exec
       TERMISU_CTTY_EXEC="$PWD/bin/ctty-exec" UPDATE_SNAPSHOTS=1 crystal spec spec/e2e
   # ===========================================
   # JavaScript FFI Package Tasks
@@ -424,7 +423,7 @@ tasks:
     phony: true
     always_run: true
     commands: |
-      export TERMISU_LIB_PATH="${TERMISU_LIB_PATH:-$(pwd)/bin/libtermisu.$([ \"$(uname -s)\" = \"Darwin\" ] && echo dylib || echo so)}" && bun run js:test
+      { printenv TERMISU_LIB_PATH >/dev/null || export TERMISU_LIB_PATH="$(pwd)/bin/libtermisu.$([ "$(uname -s)" = Darwin ] && echo dylib || echo so)"; } && bun run js:test
   js:lint:
     description: Lint @termisu/core package with Biome
     phony: true
