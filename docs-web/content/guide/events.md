@@ -23,6 +23,26 @@ event = termisu.poll_event(100.milliseconds)
 event = termisu.try_poll_event
 ```
 
+## Slow consumers
+
+The event loop shares one FIFO channel across sources (32 slots by default).
+Events arrive in enqueue order, not necessarily in the order different sources
+observed them. When the channel fills:
+
+- **Input** waits for space before parsing the next event. If stopping cancels
+  the send, the source retries that event first on restart. Events already in
+  the channel stay there.
+- **Resize** waits for space, but stopping cancels the pending send. Resize
+  signals coalesce, and polling samples the current size, so intermediate sizes
+  may never be observed.
+- **Timer and SystemTimer** drop ticks rather than wait. The next delivered
+  tick in that run counts the drops in `missed_ticks`. `SystemTimer` also
+  counts extra expirations reported by the kernel.
+- **ModeChange** notifications are dropped without retry. The mode change
+  itself still takes effect.
+
+Custom sources choose their own delivery policy.
+
 ## Iterator Pattern
 
 ```crystal
