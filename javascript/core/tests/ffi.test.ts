@@ -20,7 +20,7 @@ function readLastError(native: ReturnType<typeof loadNative>): string {
 }
 
 describe("FFI integration", () => {
-  it("distinguishes disabled modes from closed and destroyed handles in a PTY", async () => {
+  it("draws partial batches, delivers ticks and enforces handle lifetime in a PTY", async () => {
     let output = "";
     const child = Bun.spawn([process.execPath, `${import.meta.dir}/live.ts`], {
       terminal: {
@@ -34,6 +34,8 @@ describe("FFI integration", () => {
     });
     try {
       expect(await child.exited, output).toBe(0);
+      // Rejection skips one cell; malformed input stops before overwriting A.
+      expect(Bun.stripANSI(output)).toContain("ABCDE");
     } finally {
       child.terminal?.close();
     }
