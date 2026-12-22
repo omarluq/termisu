@@ -117,10 +117,13 @@ class Termisu::Event::Loop
   #
   # Each source begins producing events to the shared output channel.
   # This is a non-blocking operation - sources run in their own fibers.
+  # Starting a running loop is a no-op. After stop or failed startup, the
+  # original channel stays closed and start raises Termisu::Error. Create a new loop.
   #
   # Returns self for method chaining.
   def start : self
     @lifecycle_lock.synchronize do
+      raise Termisu::Error.new("Event::Loop cannot restart after output closes") if @output.closed?
       _, started = @running.compare_and_set(false, true)
       return self unless started
 
