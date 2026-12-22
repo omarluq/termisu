@@ -311,6 +311,14 @@ Add feature description
 - Include test coverage for new features
 - Update documentation if needed
 
+### Preview Crystal release notes
+
+After committing the `shard.yml` bump, run `bash .github/scripts/release-notes.sh v0.8.0`
+from the repository root, substituting the proposed tag. Use a full checkout with
+up-to-date tags. The script checks the version and local tag availability, then
+prints non-merge commits since the nearest reachable version tag for review.
+It does not publish, replace GitHub-generated notes, or affect npm releases.
+
 ## Questions?
 
 Open an issue if you have questions or need guidance on a contribution.
