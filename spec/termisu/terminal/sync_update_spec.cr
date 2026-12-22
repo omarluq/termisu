@@ -463,7 +463,7 @@ describe "Synchronized Update Emission" do
         terminal.try &.close
       end
 
-      {"write", "move", "visibility", "flush"}.each do |operation|
+      {"write", "move", "visibility", "style", "flush"}.each do |operation|
         it "re-establishes after a direct #{operation} failure #{suffix}" do
           backend = DirectFailureBackend.new
           terminal = Termisu::Terminal.new(
@@ -484,6 +484,7 @@ describe "Synchronized Update Emission" do
               when "write"      then terminal.write("pending")
               when "move"       then terminal.move_cursor(1, 0)
               when "visibility" then terminal.show_cursor
+              when "style"      then terminal.enable_bold
               end
             end
           end
@@ -491,6 +492,7 @@ describe "Synchronized Update Emission" do
           backend.events.clear
           terminal.render
 
+          backend.events.should contain("\e[m\e(B")
           backend.events.should contain("   ")
           backend.events.should contain(OrderedFrameTerminal::CUP)
           backend.events.should contain(OrderedFrameTerminal::HIDE_CURSOR)
