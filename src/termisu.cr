@@ -824,7 +824,7 @@ class Termisu
     @mode_scope_gate.synchronize do
       raise Termisu::Error.new("cannot enter a terminal mode scope after Termisu is closed") if @closed.get
 
-      Log.debug { "Termisu.with_mode: #{mode}, preserve_screen: #{preserve_screen}" }
+      lifecycle_log { Log.debug { "Termisu.with_mode: #{mode}, preserve_screen: #{preserve_screen}" } }
 
       # Terminal::Mode.raw uses the zero-valued None member, so every other mode
       # needs input processing paused to avoid conflicts between our input reader
@@ -843,7 +843,7 @@ class Termisu
         restored_mode = @terminal.current_mode
         emit_mode_change(restored_mode, mode) if restored_mode
         resume_input_processing if owns_input_pause
-        Log.debug { "Termisu.with_mode: restored" }
+        lifecycle_log { Log.debug { "Termisu.with_mode: restored" } }
       end
     end
   end
@@ -947,7 +947,7 @@ class Termisu
   # Stop and clear are edge-triggered. Nested mode scopes and overlapping raw
   # leases only increase the shared depth, leaving the parser quiesced once.
   private def pause_input_processing
-    Log.debug { "Pausing input processing" }
+    lifecycle_log { Log.debug { "Pausing input processing" } }
     @input_ownership_lock.synchronize do
       if @input_pause_depth == 0
         @input_source.stop
@@ -962,7 +962,7 @@ class Termisu
   # Clears stale direct input and restarts the parser only on the final 1 -> 0
   # transition. An active raw owner's buffer is always left intact.
   private def resume_input_processing
-    Log.debug { "Resuming input processing" }
+    lifecycle_log { Log.debug { "Resuming input processing" } }
     @input_ownership_lock.synchronize do
       return if @input_pause_depth == 0
 
@@ -981,14 +981,14 @@ class Termisu
   # Non-blocking send to avoid deadlock if channel is full.
   private def emit_mode_change(mode : Terminal::Mode, previous_mode : Terminal::Mode?)
     event = Event::ModeChange.new(mode, previous_mode)
-    Log.debug { "Emitting mode change event: #{previous_mode} -> #{mode}" }
+    lifecycle_log { Log.debug { "Emitting mode change event: #{previous_mode} -> #{mode}" } }
 
     # Non-blocking send - mode change events are informational
     select
     when @event_loop.output.send(event)
       # Event sent successfully
     else
-      Log.debug { "Mode change event dropped (channel full)" }
+      lifecycle_log { Log.debug { "Mode change event dropped (channel full)" } }
     end
   end
 

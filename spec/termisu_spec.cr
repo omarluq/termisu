@@ -609,6 +609,40 @@ describe Termisu do
   end
 
   describe "#with_mode" do
+    it "resumes input and preserves the block error when mode diagnostics raise" do
+      read_fd, write_fd = create_pipe
+      reader = Termisu::Reader.new(read_fd)
+      parser = Termisu::Input::Parser.new(reader)
+      input_source = PausableInputSource.new(reader, parser)
+      resize_source = Termisu::Event::Source::Resize.new(-> { {80, 24} })
+      # The entry event fills the channel, exercising the dropped restoration event log.
+      event_loop = Termisu::Event::Loop.new(buffer_size: 1)
+      terminal = CaptureTerminal.new(sync_updates: false)
+      terminal.mode = Termisu::Terminal::Mode.raw
+      termisu = Termisu.new(terminal, reader, parser, input_source, resize_source, event_loop)
+      input_source.start(event_loop.output)
+
+      failure = Exception.new("mode block failed")
+      with_raising_lifecycle_logs do
+        error = expect_raises(Exception) do
+          termisu.with_password_mode(preserve_screen: true) do
+            input_source.running?.should be_false
+            raise failure
+          end
+        end
+        error.should be(failure)
+      end
+      termisu.poll_event(0).should be_a(Termisu::Event::ModeChange)
+      termisu.current_mode.should eq(Termisu::Terminal::Mode.raw)
+      input_source.running?.should be_true
+      input_source.start_count.should eq(2)
+      input_source.stop_count.should eq(1)
+    ensure
+      termisu.try &.close
+      LibC.close(read_fd) if read_fd
+      LibC.close(write_fd) if write_fd
+    end
+
     it "serializes crossed cooked and password scopes across fibers" do
       read_fd, write_fd = create_pipe
       reader = Termisu::Reader.new(read_fd)
