@@ -170,6 +170,7 @@ describe "Showcase application (e2e)" do
         STDERR.puts term.diagnostics unless goodbye_visible
         goodbye_visible.should be_true
         term.get_by_text(/Termisu/).should be_true
+        term.wait_for_exit.try(&.success?).should be_true
       end
     end
 
@@ -179,6 +180,7 @@ describe "Showcase application (e2e)" do
         goodbye_visible = term.get_by_text(/Goodbye/)
         STDERR.puts term.diagnostics unless goodbye_visible
         goodbye_visible.should be_true
+        term.wait_for_exit.try(&.success?).should be_true
       end
     end
 
@@ -191,6 +193,7 @@ describe "Showcase application (e2e)" do
           STDERR.puts term.diagnostics unless goodbye_visible
           goodbye_visible.should be_true
         end
+        term.wait_for_exit.try(&.success?).should be_true
       end
     end
   end

@@ -126,13 +126,14 @@ describe "Keyboard & Mouse demo (e2e)" do
     it "exits on ESC without hanging" do
       with_kmd do |term|
         term.key(:esc)
-        # block exit + close must not hang
+        term.wait_for_exit.try(&.success?).should be_true
       end
     end
 
     it "exits on Ctrl+C without hanging" do
       with_kmd do |term|
         term.ctrl('c')
+        term.wait_for_exit.try(&.success?).should be_true
       end
     end
   end

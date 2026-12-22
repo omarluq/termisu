@@ -26,7 +26,7 @@ describe Termisu::Testing::Terminal do
       begin
         term.get_by_text("ready").should be_true
         term.fail_reader
-        term.wait_until { term.exited? }.should be_true
+        term.wait_until { term.reader_finished? }.should be_true
         report = term.diagnostics
         report.should contain("reader_finished=true")
         report.should_not contain("reader_error=none")
@@ -38,7 +38,8 @@ describe Termisu::Testing::Terminal do
 
     it "preserves screen parser exceptions and marks the reader finished" do
       Termisu::Testing.terminal("sh", ["-c", "printf 'ready\\033[38;5;999m'; exec sleep 5"]) do |term|
-        term.wait_until { term.exited? }.should be_true
+        term.wait_until { term.reader_finished? }.should be_true
+        term.exited?.should be_false
         report = term.diagnostics
         report.should contain("child_terminated=false")
         report.should contain("reader_finished=true")
@@ -50,11 +51,27 @@ describe Termisu::Testing::Terminal do
 
     it "treats a normal PTY slave hangup as EOF and retains final output" do
       Termisu::Testing.terminal("sh", ["-c", "printf final-output"]) do |term|
-        term.wait_until { term.exited? }.should be_true
+        term.wait_until { term.reader_finished? }.should be_true
+        term.wait_for_exit.try(&.success?).should be_true
         report = term.diagnostics
         report.should contain("reader_finished=true")
         report.should contain("reader_error=none")
         report.should contain("final-output")
+      end
+    end
+  end
+
+  describe "#wait_for_exit" do
+    it "distinguishes early PTY EOF from a later nonzero exit" do
+      script = "printf final; exec 0<&- 1>&- 2>&-; sleep 1; exit 7"
+      Termisu::Testing.terminal("sh", ["-c", script]) do |term|
+        term.wait_until { term.reader_finished? }.should be_true
+        term.get_by_text("final").should be_true
+        term.exited?.should be_false
+        term.wait_for_exit(50.milliseconds).should be_nil
+        term.wait_for_exit.try(&.exit_code?).should eq(7)
+        term.exited?.should be_true
+        term.wait_for_exit(Time::Span.zero).try(&.exit_code?).should eq(7)
       end
     end
   end
