@@ -34,6 +34,7 @@ jobs:
           mkdir -p bin
           crystal build bench/run.cr -o bin/bench --release
       - name: Record five independent runs
+        id: samples
         run: |
           mkdir bin/results
           {
@@ -48,6 +49,7 @@ jobs:
           done
       # Hosted CPUs vary; retain raw samples without gating on timing.
       - uses: actions/upload-artifact@v7
+        if: success() || (failure() && steps.samples.outcome == 'failure')
         with:
           name: benchmarks-${{ github.sha }}-${{ github.run_attempt }}
           path: bin/results/*.txt
