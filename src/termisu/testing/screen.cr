@@ -235,13 +235,14 @@ module Termisu::Testing
       {text, x}
     end
 
-    # A cell carries reportable style when it shows a non-blank glyph in a color
-    # other than plain default/white, or has a background or attribute set.
+    # Foreground alone is invisible on spaces, but backgrounds and decorations are not.
     private def styled?(cell : Cell) : Bool
-      return false if cell.grapheme == " "
-      cell.bg != Color.default ||
-        cell.attr != Attribute::None ||
-        (cell.fg != Color.default && cell.fg != Color.white)
+      return true if cell.bg != Color.default
+      if cell.grapheme == " "
+        return cell.attr.includes?(Attribute::Reverse) || cell.attr.includes?(Attribute::Underline) ||
+          cell.attr.includes?(Attribute::Strikethrough)
+      end
+      cell.attr != Attribute::None || (cell.fg != Color.default && cell.fg != Color.white)
     end
 
     private def style_key(cell : Cell) : String
