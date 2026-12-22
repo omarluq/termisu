@@ -186,11 +186,19 @@ class Termisu::Terminfo
   # key strings can still request REQUIRED_KEYS directly through Parser.
   private def self.load_from_database(term_name : String) : Hash(String, String)
     data = Database.new(term_name).load
-    # Retry without optional cvvis so a bad offset cannot discard valid required capabilities.
-    caps = Parser.parse?(data, Capabilities::REQUIRED_FUNCS + ["cvvis"]) ||
-           Parser.parse(data, Capabilities::REQUIRED_FUNCS)
+    # Retry optional groups independently so a bad offset cannot discard the other group.
+    required = Capabilities::REQUIRED_FUNCS
+    caps = Parser.parse?(data, required + ["cvvis", "tsl", "fsl"]) ||
+           Parser.parse?(data, required + ["cvvis"]) ||
+           Parser.parse?(data, required + ["tsl", "fsl"]) ||
+           Parser.parse(data, required)
     # Modern terminals need no delays. Strip them once, before caching or substituting parameters.
     caps.transform_values! { |value| strip_padding(value) }
+    # Status lines may address a physical row. Only OSC 0 and 2 set the window title.
+    unless {"\e]0;", "\e]2;"}.includes?(caps["tsl"]?) && {"\a", "\e\\"}.includes?(caps["fsl"]?)
+      caps.delete("tsl")
+      caps.delete("fsl")
+    end
     Log.debug { "Loaded #{caps.size} capabilities from database" }
     caps
   rescue ex
@@ -276,14 +284,14 @@ class Termisu::Terminfo
     get_cap("clear")
   end
 
-  # Returns escape sequence to status line (tsl).
+  # Returns the window title prefix (tsl), defaulting to OSC 0.
   def to_status_line_seq : String
-    "\033]0;" # tsl and fsl apparently tend to be missing, so we're hardcoding them
+    @caps.fetch("tsl", "\e]0;")
   end
 
-  # Returns escape sequence for from status line (fsl).
+  # Returns the matching title terminator (fsl), defaulting to BEL.
   def from_status_line_seq : String
-    "\007"
+    @caps.fetch("fsl", "\a")
   end
 
   # --- Cursor Control Sequences ---

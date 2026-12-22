@@ -395,6 +395,44 @@ describe Termisu::Terminfo do
       end
     end
 
+    it "uses complete OSC window title pairs with or without a malformed cvvis" do
+      [{"\e]2;", "\a", [] of String}, {"\e]0;", "\e\\", ["cvvis"]}].each do |prefix, suffix, malformed|
+        data = create_sparse_terminfo_data({"tsl" => prefix, "fsl" => suffix}, malformed)
+        with_mock_terminfo_database("zterm-title", data) do
+          term = Termisu::Terminfo.new
+          term.to_status_line_seq.should eq(prefix)
+          term.from_status_line_seq.should eq(suffix)
+        end
+      end
+    end
+
+    it "falls back as a pair for incomplete or unrelated status lines" do
+      [
+        {"tsl" => "\e]2;"},
+        {"fsl" => "\e\\"},
+        {"tsl" => "\eF", "fsl" => "\r"},
+        {"tsl" => "\e]1;", "fsl" => "\a"},
+        {"tsl" => "\e]2;", "fsl" => "\r"},
+      ].each do |caps|
+        with_mock_terminfo_database("zterm-status", create_sparse_terminfo_data(caps)) do
+          term = Termisu::Terminfo.new
+          term.to_status_line_seq.should eq("\e]0;")
+          term.from_status_line_seq.should eq("\a")
+        end
+      end
+    end
+
+    it "keeps required and cursor capabilities when a title offset is invalid" do
+      caps = {"clear" => "custom-clear", "cvvis" => "visible", "tsl" => "\e]2;"}
+      with_mock_terminfo_database("zterm-invalid-title", create_sparse_terminfo_data(caps, ["fsl"])) do
+        term = Termisu::Terminfo.new
+        term.clear_screen_seq.should eq("custom-clear")
+        term.blink_cursor_seq.should eq("visible")
+        term.to_status_line_seq.should eq("\e]0;")
+        term.from_status_line_seq.should eq("\a")
+      end
+    end
+
     it "loads valid required and optional cursor capabilities together" do
       data = create_sparse_terminfo_data({"clear" => "custom-clear", "cvvis" => "very-visible"})
       with_mock_terminfo_database("zterm-valid-cvvis", data) do
@@ -447,12 +485,17 @@ describe Termisu::Terminfo do
           ENV["TERM"] = "xterm"
           Termisu::Terminfo.clear_caps_cache
 
+          data = Termisu::Terminfo::Database.new("xterm").load
           parsed = Termisu::Terminfo::Parser.parse(
-            Termisu::Terminfo::Database.new("xterm").load,
+            data,
             Termisu::Terminfo::Capabilities::REQUIRED_FUNCS + ["cvvis"]
           )
           expected = parsed.dup
           builtins = Termisu::Terminfo::Builtin.funcs_for("xterm")
+          title = Termisu::Terminfo::Parser.parse?(data, ["tsl", "fsl"])
+          if title && {"\e]0;", "\e]2;"}.includes?(title["tsl"]?) && {"\a", "\e\\"}.includes?(title["fsl"]?)
+            expected.merge!(title)
+          end
           Termisu::Terminfo::Capabilities::REQUIRED_FUNCS.each_with_index do |name, index|
             expected[name] ||= builtins[index]
           end
