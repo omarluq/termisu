@@ -335,8 +335,11 @@ class Termisu
 
     # Configures logging based on environment variables.
     #
-    # Setup failures retain the existing best-effort behavior: Termisu remains
-    # usable with its isolated loggers disabled.
+    # Setup is best-effort. On failure, Termisu loggers stay disabled and host
+    # logging is unchanged. `configured?` means setup ran, not that it succeeded:
+    # `backend` is nil on failure or when `TERMISU_LOG_LEVEL=none`.
+    # Check that `TERMISU_LOG_FILE` has a writable parent directory. Changes
+    # take effect on the next setup after `close`, not on repeated setup calls.
     def self.setup : Nil
       MUTEX.synchronize do
         return if configured?

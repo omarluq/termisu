@@ -319,6 +319,26 @@ describe Termisu::Logging do
     unbind_host("*", ::Log::Severity::Info, host_backend)
   end
 
+  it "retries a failed setup only after close and reuses existing loggers" do
+    File.tempfile("termisu-log-retry") do |file|
+      file.close
+      with_log_environment("debug", File.join(file.path, "output.log"), true) do
+        child = Termisu::Log.for("retry")
+        Termisu::Logging.setup
+        Termisu::Logging.backend.should be_nil
+
+        ENV["TERMISU_LOG_FILE"] = file.path
+        Termisu::Logging.setup
+        Termisu::Logging.backend.should be_nil
+
+        Termisu::Logging.close
+        Termisu::Logging.setup
+        child.info { "recovered after setup failure" }
+        File.read(file.path).should contain("recovered after setup failure")
+      end
+    end
+  end
+
   it "drains after async write failures, closes resources, and reports the first error" do
     temp = File.tempfile("termisu-log-write-failure", ".log")
     path = temp.path
