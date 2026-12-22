@@ -97,6 +97,51 @@ describe Termisu::Color do
   end
 
   describe "Color conversions" do
+    describe "Palette round trips through RGB" do
+      it "preserves ANSI-8 indices except yellow, whose green channel is below the threshold" do
+        Termisu::Color.ansi8(3).to_rgb.should eq(Termisu::Color.rgb(170, 85, 0))
+        8.times do |index|
+          color = Termisu::Color.ansi8(index)
+          color.to_rgb.to_ansi8.should eq(index == 3 ? Termisu::Color.red : color)
+        end
+      end
+
+      it "preserves cube and ramp indices except cube grays, which map to the ramp" do
+        gray_indices = {16 => 232, 59 => 240, 102 => 244, 145 => 248, 188 => 252, 231 => 255}
+        (16..255).each do |index|
+          rgb = Termisu::Color.ansi256(index).to_rgb
+          rgb.to_ansi256.should eq(Termisu::Color.ansi256(gray_indices.fetch(index, index)))
+        end
+      end
+
+      it "maps equivalent black and white entries to the same grayscale endpoints" do
+        {0, 16}.each do |index|
+          rgb = Termisu::Color.ansi256(index).to_rgb
+          rgb.should eq(Termisu::Color.rgb(0, 0, 0))
+          rgb.to_ansi256.should eq(Termisu::Color.ansi256(232))
+        end
+        {15, 231}.each do |index|
+          rgb = Termisu::Color.ansi256(index).to_rgb
+          rgb.should eq(Termisu::Color.rgb(255, 255, 255))
+          rgb.to_ansi256.should eq(Termisu::Color.ansi256(255))
+        end
+      end
+
+      it "quantizes the 16 base colors to the cube or ramp within 10 per channel except white" do
+        expected = {232, 124, 34, 130, 19, 127, 37, 248, 239, 203, 83, 215, 63, 207, 87, 255}
+        expected.each_with_index do |target, index|
+          rgb = Termisu::Color.ansi256(index).to_rgb
+          palette = rgb.to_ansi256
+          palette.should eq(Termisu::Color.ansi256(target))
+          restored = palette.to_rgb
+          tolerance = index == 15 ? 17 : 10 # The ramp ends at 238, not 255.
+          restored.r.to_i.should be_close(rgb.r.to_i, tolerance)
+          restored.g.to_i.should be_close(rgb.g.to_i, tolerance)
+          restored.b.to_i.should be_close(rgb.b.to_i, tolerance)
+        end
+      end
+    end
+
     describe "RGB to ANSI-256" do
       it "converts RGB to nearest ANSI-256 color" do
         color = Termisu::Color.rgb(255, 128, 64)
