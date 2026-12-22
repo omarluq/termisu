@@ -19,6 +19,14 @@ require "../spec_helper"
 {% end %}
 
 describe Termisu::Reader do
+  it "rejects nonpositive buffer sizes" do
+    [0, -1].each do |size|
+      expect_raises(ArgumentError, "buffer_size must be positive") do
+        Termisu::Reader.new(STDIN.fd, buffer_size: size)
+      end
+    end
+  end
+
   describe "#clear_buffer and #close" do
     it "are safe to call multiple times" do
       reader = Termisu::Reader.new(0) # stdin
