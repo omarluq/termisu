@@ -30,6 +30,16 @@ describe Termisu::UnicodeWidth do
       Termisu::UnicodeWidth.codepoint_width(0x036F).should eq(0)
     end
 
+    it "counts Hebrew points and accents but not punctuation as zero width" do
+      [0x0591, 0x05B0, 0x05BD, 0x05BF, 0x05C1, 0x05C2, 0x05C4, 0x05C5, 0x05C7, 0xFB1E].each do |codepoint|
+        Termisu::UnicodeWidth.codepoint_width(codepoint).should eq(0)
+      end
+      [0x05BE, 0x05C0, 0x05C3, 0x05C6].each do |codepoint|
+        Termisu::UnicodeWidth.codepoint_width(codepoint).should eq(1)
+      end
+      Termisu::UnicodeWidth.grapheme_width("\u{05D0}\u{05B0}").should eq(1)
+    end
+
     it "returns 0 for Arabic combining marks" do
       Termisu::UnicodeWidth.codepoint_width(0x064B).should eq(0) # Arabic fathatan
       Termisu::UnicodeWidth.codepoint_width(0x0650).should eq(0) # Arabic kasra

@@ -155,6 +155,15 @@ describe Termisu::Buffer do
       buffer.set_cell(0, 0, '\u{0303}').should be_false # Combining tilde
     end
 
+    it "keeps pointed Hebrew in one cell and rejects a standalone point" do
+      buffer = Termisu::Buffer.new(2, 1)
+      buffer.set_cell(1, 0, 'B').should be_true
+      buffer.set_cell(0, 0, "\u{05D0}\u{05B0}").should be_true
+      buffer.set_cell(1, 0, "\u{05B0}").should be_false
+      buffer.get_cell(0, 0).as(Termisu::Cell).grapheme.should eq("\u{05D0}\u{05B0}")
+      buffer.get_cell(1, 0).as(Termisu::Cell).grapheme.should eq("B")
+    end
+
     it "does not mutate neighboring cells when rejecting width-0 write" do
       buffer = Termisu::Buffer.new(10, 5)
       buffer.set_cell(0, 0, 'A')

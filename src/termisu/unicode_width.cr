@@ -171,9 +171,14 @@ module Termisu::UnicodeWidth
   # exists below U+0300 — do not add a range starting below U+0300 without
   # revisiting that fast path.
   COMBINING_MARK_RANGES = [
-    # BMP: Latin/Cyrillic/Arabic/Indic combining marks
+    # BMP: Latin/Cyrillic/Hebrew/Arabic/Indic combining marks
     0x0300, 0x036F, # Combining Diacritical Marks
     0x0483, 0x0489, # Cyrillic combining marks (Mn+Me)
+    0x0591, 0x05BD, # Hebrew accents and points
+    0x05BF, 0x05BF, # Hebrew point rafe
+    0x05C1, 0x05C2, # Hebrew shin and sin dots
+    0x05C4, 0x05C5, # Hebrew upper and lower dots
+    0x05C7, 0x05C7, # Hebrew point qamats qatan
     0x0610, 0x061A, # Arabic combining marks
     0x064B, 0x065F, # Arabic fathatan..wavy hamza below
     0x0670, 0x0670, # Arabic superscript alef
@@ -378,6 +383,7 @@ module Termisu::UnicodeWidth
     0xABE5, 0xABE5, # Meetei Mayek vowel sign anap
     0xABE8, 0xABE8, # Meetei Mayek vowel sign unap
     0xABED, 0xABED, # Meetei Mayek apun iyek
+    0xFB1E, 0xFB1E, # Hebrew point Judeo-Spanish varika
     0xFE00, 0xFE0F, # Variation Selectors (also handled separately)
     0xFE20, 0xFE2F, # Combining Half Marks
     # SMP: Historic/scholarly scripts
