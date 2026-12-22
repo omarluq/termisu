@@ -45,7 +45,7 @@ class Termisu::Reader
 
   # Creates a new reader for the given file descriptor.
   #
-  # - `fd` - File descriptor to read from
+  # - `fd` - Borrowed input descriptor. Its owner must keep it open while in use and close it afterward.
   # - `buffer_size` - Positive internal buffer size (default: 128 bytes)
   # On Windows, output_fd optionally supplies the borrowed screen buffer used
   # to map native mouse positions to viewport coordinates; otherwise they are buffer-relative.
@@ -333,7 +333,7 @@ class Termisu::Reader
     {% end %}
   end
 
-  # Closes the reader (does not close the file descriptor).
+  # Discards buffered input without closing borrowed descriptors. Safe to call repeatedly.
   def close
     Log.debug { "Closing reader" }
     clear_buffer
