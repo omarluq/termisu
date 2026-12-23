@@ -767,9 +767,9 @@ class Termisu::Terminal < Termisu::Renderer
 
     lifecycle_log { Log.debug { "Closing terminal" } }
     error = capture_cleanup_error(nil) { disable_mouse }
+    error = capture_cleanup_error(error) { disable_focus_tracking }
     error = capture_cleanup_error(error) { disable_enhanced_keyboard }
     error = capture_cleanup_error(error) { disable_bracketed_paste }
-    error = capture_cleanup_error(error) { disable_focus_tracking }
     error = capture_cleanup_error(error) { exit_alternate_screen }
     # Backend#close restores termios and closes descriptors even if restoration
     # fails. Keep it last, but always reach it after escape-sequence failures.
