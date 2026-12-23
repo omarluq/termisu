@@ -274,6 +274,11 @@ class Termisu
   # ```
   delegate set_cell, to: @terminal
 
+  # Scrolls full rows between zero-based inclusive bounds on the next render.
+  # Positive lines move content up, negative down. Exposed rows become default cells.
+  # Raises ArgumentError for reversed or out-of-bounds rows.
+  delegate scroll_rows, to: @terminal
+
   # Prefer terminal line graphics for supported single-line box glyphs (default: false).
   delegate acs?, :acs=, to: @terminal
 

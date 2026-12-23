@@ -115,6 +115,20 @@ set `termisu.acs = true` before rendering ordinary cells such as
 Missing or unsafe mappings fall back to Unicode; cells keep their original text
 and width. Leave ACS off if your UTF-8 terminal ignores charset switches.
 
+To keep a header and footer fixed, scroll the full rows between them (height ≥ 3):
+
+```crystal
+termisu.scroll_rows(top: 1, bottom: height - 2, lines: 1)
+termisu.set_cell(0, height - 2, '>')
+termisu.render
+```
+
+Bounds are zero-based and inclusive. Positive lines scroll up, negative down, and
+zero leaves cells unchanged. Newly exposed rows are blank, including the entire
+region when the distance reaches its height. Invalid bounds raise `ArgumentError`.
+Scrolling includes staged edits and preserves the cursor. `render` uses terminal
+scrolling when safe, otherwise it redraws changed cells.
+
 ### Cursor
 
 ```crystal

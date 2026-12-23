@@ -35,6 +35,7 @@ class Termisu::Buffer
   @dirty_rows : Array(Bool)              # Rows that may differ between front/back
   @dirty_row_list : Array(Int32)         # Ordered list of currently dirty row indices
   @any_dirty : Bool                      # Fast-path flag for dirty row checks
+  @pending_scroll : Tuple(Int32, Int32, Int32)?
 
   # Per-row damage range, stored as flat buffer indices: for a dirty row,
   # every cell where back and front may differ lies within
@@ -206,6 +207,48 @@ class Termisu::Buffer
     Cell.from_key(key, grapheme_for(idx, key))
   end
 
+  # Move complete rows, including both halves of wide cells and unrendered edits.
+  def scroll_rows(*, top : Int32, bottom : Int32, lines : Int32) : Nil
+    unless 0 <= top <= bottom < @height
+      raise ArgumentError.new("Invalid scroll rows #{top}..#{bottom} for height #{@height}")
+    end
+    return if lines.zero? || @width.zero?
+
+    height = bottom - top + 1
+    lines = lines.clamp(-height, height)
+    # A second scroll or pre-existing damage uses the ordinary diff instead.
+    @pending_scroll = (@any_dirty || lines.abs == height) ? nil : {top, bottom, lines}
+    shift_rows(@back_keys, @graphemes, top, bottom, lines, Cell::DEFAULT_KEY)
+    shift_plane(@row_non_default_counts, top, bottom, lines, 1, 0)
+    top.upto(bottom) { |row| mark_row_damaged_fully(row) }
+  end
+
+  # :nodoc:
+  # Only advance the displayed planes if the terminal accepted the entire operation.
+  def apply_pending_scroll(& : Int32, Int32, Int32 -> Bool) : Nil
+    return unless scroll = @pending_scroll
+    @pending_scroll = nil
+    return unless yield *scroll
+    shift_rows(@front_keys, @front_graphemes, *scroll, INVALID_KEY)
+  end
+
+  private def shift_rows(keys, graphemes, top, bottom, lines, blank)
+    shift_plane(keys, top, bottom, lines, @width, blank)
+    shift_plane(graphemes, top, bottom, lines, @width, "")
+  end
+
+  private def shift_plane(plane : Array(T), top, bottom, lines, stride, blank : T) : Nil forall T
+    gap = lines.abs * stride
+    retained = (bottom - top + 1) * stride - gap
+    start = top * stride
+    # Source and destination overlap for small scrolls.
+    cells = Slice.new(plane.to_unsafe, plane.size)
+    source = lines > 0 ? start + gap : start
+    destination = lines > 0 ? start : start + gap
+    cells[destination, retained].move_from(cells[source, retained]) if retained > 0
+    plane.fill(blank, lines > 0 ? start + retained : start, gap)
+  end
+
   # Clears the back buffer (fills with default cells).
   def clear
     @height.times do |row|
@@ -233,6 +276,7 @@ class Termisu::Buffer
   # must never match any normal content, and normal content never passes through
   # set_cell's control_char? guard which would reject it.
   def invalidate
+    @pending_scroll = nil
     # Fill front buffer with invalid marker keys that won't match any real content.
     # Using NUL character as the marker since it's never used in normal rendering.
     # Note: This intentionally uses a width 0 non-continuation key as sentinel.
@@ -258,6 +302,7 @@ class Termisu::Buffer
   # - auto_flush: Whether to flush at the end (default: true). Set to false
   #   when caller needs to control flush timing (e.g., for synchronized updates).
   def render_to(renderer : Renderer, auto_flush : Bool = true)
+    @pending_scroll = nil
     if @any_dirty
       @render_state = renderer.reconcile_render_state(@render_state) if @render_state.attr_known?
       @dirty_row_list.each do |row|
@@ -291,6 +336,7 @@ class Termisu::Buffer
   # - auto_flush: Whether to flush at the end (default: true). Set to false
   #   when caller needs to control flush timing (e.g., for synchronized updates).
   def sync_to(renderer : Renderer, auto_flush : Bool = true)
+    @pending_scroll = nil
     # Reset render state to force all sequences to be emitted
     @render_state.reset
 
@@ -312,6 +358,7 @@ class Termisu::Buffer
   # Preserves existing content where possible. New cells are default.
   # Ensures occupancy invariants are preserved (no orphan continuation cells).
   def resize(new_width : Int32, new_height : Int32)
+    @pending_scroll = nil
     return if new_width == @width && new_height == @height
 
     new_size = checked_cell_count(new_width, new_height)
