@@ -563,6 +563,7 @@ class Termisu::Terminal < Termisu::Renderer
   # Delegates flush to backend.
   def flush
     @backend.flush
+    @unflushed_link = false
   rescue error
     invalidate_physical_render_state
     raise error
@@ -680,7 +681,7 @@ class Termisu::Terminal < Termisu::Renderer
   def with_mode(mode : Terminal::Mode, preserve_screen : Bool = false, &)
     @mode_scope_gate.synchronize do
       raise IO::Error.new("Terminal is closed") if @terminal_closed.get
-      recover_acs
+      recover_output
       recover_scroll_margins
 
       lifecycle_log { Log.debug { "Entering with_mode: #{mode}, preserve_screen: #{preserve_screen}" } }
@@ -731,6 +732,7 @@ class Termisu::Terminal < Termisu::Renderer
         raise error
       ensure
         restore_mode_state(was_tracking_focus, primary_error) do
+          @pending_link_exit ||= @used_links
           lifecycle_log { Log.debug { "Exiting with_mode, restoring state" } }
           if was_in_alternate && !@alternate_screen
             enter_alternate_screen
@@ -839,7 +841,7 @@ class Termisu::Terminal < Termisu::Renderer
     error = capture_cleanup_error(error) { disable_focus_tracking }
     error = capture_cleanup_error(error) { disable_enhanced_keyboard }
     error = capture_cleanup_error(error) { disable_bracketed_paste }
-    error = capture_cleanup_error(error) { recover_acs }
+    error = capture_cleanup_error(error) { recover_output }
     error = capture_cleanup_error(error) { recover_scroll_margins }
     error = capture_cleanup_error(error) { exit_alternate_screen }
     # Backend#close restores termios and closes descriptors even if restoration
@@ -856,6 +858,7 @@ class Termisu::Terminal < Termisu::Renderer
   end
 
   private def invalidate_physical_render_state : Nil
+    @pending_link_exit ||= @unflushed_link
     @pending_acs_exit ||= @acs_encoder.try(&.leave)
     @buffer.invalidate
     reset_render_state
@@ -881,14 +884,49 @@ class Termisu::Terminal < Termisu::Renderer
     @acs = enabled
   end
 
-  # A failed batch or flush may have delivered smacs without rmacs.
-  private def recover_acs : Nil
-    return unless sequence = @pending_acs_exit
-    # Both write overloads check for recovery, so disarm before writing the exit.
+  getter? hyperlinks = true
+  @used_links = false
+  @unflushed_link = false
+  @pending_link_exit = false
+  private LINK_EXIT = "\e]8;;\e\\"
+
+  # Toggle OSC 8 output, retaining links in the cell buffer for later redraws.
+  def hyperlinks=(enabled : Bool) : Bool
+    return enabled if enabled == @hyperlinks
+    invalidate_buffer
+    @hyperlinks = enabled
+  end
+
+  # Write one linked batch, closing it before the next cursor or style change.
+  def write_linked(data : Bytes, columns_advanced : Int32, link : Hyperlink)
+    return write(data, columns_advanced) unless hyperlinks?
+
+    recover_output
+    @used_links = @unflushed_link = true
+    write(link.opening)
+    write(data, columns_advanced)
+    write(LINK_EXIT)
+  rescue error
+    raise error unless hyperlinks?
+    @pending_link_exit = true
+    capture_cleanup_error(error) { recover_output }
+    raise error
+  end
+
+  # Terminate a potentially truncated OSC before closing the link and exiting ACS.
+  private def recover_output : Nil
+    sequence = @pending_acs_exit
+    close_link = @pending_link_exit
+    return unless sequence || close_link
+
+    # Both write overloads check for recovery, so disarm before writing.
     @pending_acs_exit = nil
-    write(sequence)
+    @pending_link_exit = false
+    write("\e\\" + LINK_EXIT) if close_link
+    write(sequence) if sequence
     flush
   rescue error
+    @pending_link_exit = true if close_link
     @pending_acs_exit = sequence
     raise error
   end
@@ -902,6 +940,7 @@ class Termisu::Terminal < Termisu::Renderer
   # - fg: Foreground color (default: white)
   # - bg: Background color (default: default terminal color)
   # - attr: Text attributes (default: None)
+  # - link: Optional `Hyperlink`; omitting it clears the previous link.
   #
   # Returns false if the grapheme is invalid for display or does not fit at (x, y).
   # Call `render` to display changes on screen.
@@ -915,9 +954,10 @@ class Termisu::Terminal < Termisu::Renderer
     *,
     underline_style : UnderlineStyle = UnderlineStyle::None,
     underline_color : Color = Color.default,
+    link : Hyperlink? = nil,
   ) : Bool
     accepted = @buffer.set_cell(x, y, grapheme, fg, bg, attr,
-      underline_style: underline_style, underline_color: underline_color)
+      underline_style: underline_style, underline_color: underline_color, link: link)
     @buffer_may_be_dirty = true if accepted
     accepted
   end
@@ -934,9 +974,10 @@ class Termisu::Terminal < Termisu::Renderer
     *,
     underline_style : UnderlineStyle = UnderlineStyle::None,
     underline_color : Color = Color.default,
+    link : Hyperlink? = nil,
   ) : Bool
     accepted = @buffer.set_cell(x, y, ch, fg, bg, attr,
-      underline_style: underline_style, underline_color: underline_color)
+      underline_style: underline_style, underline_color: underline_color, link: link)
     @buffer_may_be_dirty = true if accepted
     accepted
   end
@@ -1048,7 +1089,7 @@ class Termisu::Terminal < Termisu::Renderer
     primary_error : Exception? = nil
 
     begin
-      recover_acs
+      recover_output
       recover_scroll_margins
       begin_sync_update
       with_ephemeral_cursor { yield }

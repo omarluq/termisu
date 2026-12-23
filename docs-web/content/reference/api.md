@@ -27,6 +27,14 @@ termisu.render
 termisu.sync
 ```
 
+Both `set_cell` overloads accept `link: Termisu::Hyperlink?` (default `nil`).
+Reuse `Termisu::Hyperlink.new(uri, id: "docs")` across cells; the optional
+stable ID groups fragments. Supply a trusted absolute ASCII URI (≤2048 bytes,
+percent-encode `;` and non-ASCII text) and an ID of 1–128 ASCII letters, digits
+or `._~-`. `termisu.hyperlinks?` defaults to `true`; `termisu.hyperlinks = false`
+suppresses OSC 8 output without removing stored links. Re-enable output and
+call `termisu.render` to display them again.
+
 ## Input
 
 ```crystal

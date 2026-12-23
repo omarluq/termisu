@@ -180,7 +180,7 @@ class Termisu::Terminal
   # much this will move the cursor to the right. If this would move the
   # cursor beyond the terminal's width, it will wrap into the next line
   def write(data : String, columns_advanced = 0)
-    recover_acs
+    recover_output
     @backend.write(data)
     advance_cursor(columns_advanced)
     @established_cursor = nil
@@ -192,7 +192,7 @@ class Termisu::Terminal
   # Byte overload of `write` for pre-composed escape sequences and batch
   # content; streams to the backend without materializing a String.
   def write(data : Bytes, columns_advanced = 0)
-    recover_acs
+    recover_output
     @backend.write(data)
     advance_cursor(columns_advanced)
     @established_cursor = nil

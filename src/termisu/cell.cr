@@ -46,8 +46,10 @@ struct Termisu::Cell
   getter fg : Color
   getter bg : Color
   getter attr : Attribute
+  getter link : Hyperlink?
 
-  # Packed identity key: equal keys <=> equal cells (memberwise equality).
+  # Packed glyph/style identity. Compare `link` separately for linked cells;
+  # OSC 8 targets are never interned.
   # Exporting a non-ASCII key permanently interns its text: a bare UInt128
   # can outlive every cell. Cell construction and rendering do not export keys.
   #
@@ -138,6 +140,7 @@ struct Termisu::Cell
     *,
     underline_style : UnderlineStyle = UnderlineStyle::None,
     underline_color : Color = Color.default,
+    @link : Hyperlink? = nil,
   )
     @key = Cell.style_key(@fg, @bg, @attr, underline_style, underline_color)
     @attr = Cell.key_attr(@key)
@@ -216,7 +219,7 @@ struct Termisu::Cell
   # Used by Buffer hot paths (clear/dirtiness accounting) to avoid
   # expensive full-buffer work when rows are already blank.
   def default_state? : Bool
-    @key == DEFAULT_KEY
+    @key == DEFAULT_KEY && @link.nil?
   end
 
   private def compute_key : UInt128
@@ -320,13 +323,13 @@ struct Termisu::Cell
   # Reconstructs a Cell value from its key and grapheme (cold path: get_cell).
   # Width and key are re-derived from the grapheme, which round-trips exactly
   # because the key was produced from the same grapheme content.
-  protected def self.from_key(key : UInt128, grapheme : String) : Cell
+  protected def self.from_key(key : UInt128, grapheme : String, link : Hyperlink? = nil) : Cell
     style, color = key_underline(key)
     new(grapheme,
       continuation: key_continuation?(key),
       fg: key_fg(key),
       bg: key_bg(key),
-      attr: key_attr(key), underline_style: style, underline_color: color)
+      attr: key_attr(key), underline_style: style, underline_color: color, link: link)
   end
 
   private COLOR_KEY_MASK = (1_u64 << 34) - 1

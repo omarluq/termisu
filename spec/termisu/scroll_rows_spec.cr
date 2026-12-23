@@ -81,6 +81,47 @@ describe Termisu::Buffer do
 end
 
 describe Termisu::Terminal do
+  it "shifts linked rows without repainting retained cells after accelerated scroll" do
+    terminal = ScrollTerminal.new(terminfo: ScrollTerminfo.new)
+    first = Termisu::Hyperlink.new("https://example.org", id: "first")
+    second = Termisu::Hyperlink.new("https://example.org", id: "second")
+    terminal.set_cell(0, 1, 'X', link: first)
+    terminal.set_cell(0, 2, 'X', link: second)
+    terminal.render
+    terminal.clear_captured
+
+    terminal.scroll_rows(top: 1, bottom: 2, lines: 1)
+    terminal.get_cell(0, 1).as(Termisu::Cell).link.should eq(second)
+    terminal.get_cell(0, 2).should eq(Termisu::Cell.default)
+    terminal.render
+    terminal.output.should contain("\e[2;3r")
+    terminal.output.should_not contain("\e]8;")
+    terminal.clear_captured
+
+    terminal.set_cell(0, 1, 'X', link: first)
+    terminal.render
+    terminal.output.should contain("#{first.opening}X\e]8;;\e\\")
+    terminal.output.should_not contain(second.opening)
+  end
+
+  it "redraws link-only differences when a staged edit forces ordinary scrolling" do
+    terminal = ScrollTerminal.new(terminfo: ScrollTerminfo.new)
+    first = Termisu::Hyperlink.new("https://example.org/first")
+    second = Termisu::Hyperlink.new("https://example.org/second")
+    terminal.set_cell(0, 1, 'X', link: first)
+    terminal.set_cell(0, 2, 'X', link: second)
+    terminal.render
+    terminal.clear_captured
+
+    terminal.set_cell(1, 1, ' ', link: first)
+    terminal.scroll_rows(top: 1, bottom: 2, lines: -1)
+    terminal.render
+    terminal.get_cell(0, 1).should eq(Termisu::Cell.default)
+    terminal.get_cell(1, 2).as(Termisu::Cell).link.should eq(first)
+    terminal.output.should contain("#{first.opening}X \e]8;;\e\\")
+    terminal.output.should_not contain(second.opening)
+  end
+
   it "scrolls both ways inside a frame and restores margins and cursor before flushing" do
     terminal = scroll_terminal
     cursor = terminal.cursor

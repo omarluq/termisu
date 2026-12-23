@@ -25,10 +25,13 @@ class Termisu::Buffer
 
   # ASCII is fully encoded in the internal key. Non-ASCII keys share a
   # marker, so retain exact text for each frame until that cell is replaced.
-  @front_keys : Array(UInt128)           # Keys currently displayed on screen
-  @back_keys : Array(UInt128)            # Keys being written to
-  @graphemes : Array(String)             # Back-buffer non-ASCII text
-  @front_graphemes : Array(String)       # Last successfully rendered text
+  @front_keys : Array(UInt128)     # Keys currently displayed on screen
+  @back_keys : Array(UInt128)      # Keys being written to
+  @graphemes : Array(String)       # Back-buffer non-ASCII text
+  @front_graphemes : Array(String) # Last successfully rendered text
+  # Lazy, cell-owned references; no interning of application-provided URIs.
+  @links : Array(Hyperlink?)?
+  @front_links : Array(Hyperlink?)?
   @render_state : RenderState            # Tracks current terminal state for optimization
   @batch_buffer : IO::Memory             # Reusable buffer for character batching
   @row_non_default_counts : Array(Int32) # Number of non-default cells per back-buffer row
@@ -83,6 +86,7 @@ class Termisu::Buffer
   # - fg: Foreground color (default: white)
   # - bg: Background color (default: default terminal color)
   # - attr: Text attributes (default: None)
+  # - link: Optional `Hyperlink`; omitting it clears the previous link.
   #
   # Returns false if coordinates are out of bounds, the character is a
   # non-printable control character (C0/C1 controls except space), the
@@ -98,12 +102,13 @@ class Termisu::Buffer
     *,
     underline_style : UnderlineStyle = UnderlineStyle::None,
     underline_color : Color = Color.default,
+    link : Hyperlink? = nil,
   ) : Bool
     return false if out_of_bounds?(x, y)
 
     index = y * @width + x
     style_key = Cell.style_key(fg, bg, attr, underline_style, underline_color)
-    return true if current_cell_matches?(index, grapheme, style_key)
+    return true if @links.try(&.[index]) == link && current_cell_matches?(index, grapheme, style_key)
 
     grapheme = grapheme.scrub unless grapheme.ascii_only?
     return false unless single_grapheme?(grapheme)
@@ -112,7 +117,7 @@ class Termisu::Buffer
     width = UnicodeWidth.grapheme_width(grapheme)
     return false unless valid_width_at?(width, x)
 
-    set_changed_cell(x, y, grapheme, width, style_key)
+    set_changed_cell(x, y, grapheme, width, style_key, link)
     true
   end
 
@@ -133,6 +138,7 @@ class Termisu::Buffer
     *,
     underline_style : UnderlineStyle = UnderlineStyle::None,
     underline_color : Color = Color.default,
+    link : Hyperlink? = nil,
   ) : Bool
     return false if out_of_bounds?(x, y)
 
@@ -142,13 +148,13 @@ class Termisu::Buffer
 
     index = y * @width + x
     style_key = Cell.style_key(fg, bg, attr, underline_style, underline_color)
-    return true if current_cell_matches?(index, ch, style_key)
+    return true if @links.try(&.[index]) == link && current_cell_matches?(index, ch, style_key)
 
     width = UnicodeWidth.codepoint_width(codepoint)
     return false unless valid_width_at?(width, x)
 
     grapheme = codepoint < 0x80 ? ASCII_GRAPHEMES.unsafe_fetch(codepoint) : ch.to_s
-    set_changed_cell(x, y, grapheme, width, style_key)
+    set_changed_cell(x, y, grapheme, width, style_key, link)
     true
   end
 
@@ -160,6 +166,7 @@ class Termisu::Buffer
     grapheme : String,
     width : UInt8,
     style_key : UInt128,
+    link : Hyperlink?,
   ) : Nil
     row_start = y * @width
     index = row_start + x
@@ -175,14 +182,14 @@ class Termisu::Buffer
         assign_back_key(index + 2, y, Cell::DEFAULT_KEY, "")
       end
 
-      assign_back_key(index, y, key, grapheme)
-      assign_back_key(index + 1, y, Cell::CONTINUATION_KEY, "")
+      assign_back_key(index, y, key, grapheme, link)
+      assign_back_key(index + 1, y, Cell::CONTINUATION_KEY, "", link)
     else
       # A narrow write over a wide leading cell releases its continuation.
       if x + 1 < @width && Cell.key_width(@back_keys[index]) == 2
         assign_back_key(index + 1, y, Cell::DEFAULT_KEY, "")
       end
-      assign_back_key(index, y, key, grapheme)
+      assign_back_key(index, y, key, grapheme, link)
     end
   end
 
@@ -210,7 +217,7 @@ class Termisu::Buffer
 
     idx = y * @width + x
     key = @back_keys[idx]
-    Cell.from_key(key, grapheme_for(idx, key))
+    Cell.from_key(key, grapheme_for(idx, key), @links.try(&.[idx]))
   end
 
   # Move complete rows, including both halves of wide cells and unrendered edits.
@@ -224,7 +231,7 @@ class Termisu::Buffer
     lines = lines.clamp(-height, height)
     # A second scroll or pre-existing damage uses the ordinary diff instead.
     @pending_scroll = (@any_dirty || lines.abs == height) ? nil : {top, bottom, lines}
-    shift_rows(@back_keys, @graphemes, top, bottom, lines, Cell::DEFAULT_KEY)
+    shift_rows(@back_keys, @graphemes, @links, top, bottom, lines, Cell::DEFAULT_KEY)
     shift_plane(@row_non_default_counts, top, bottom, lines, 1, 0)
     top.upto(bottom) { |row| mark_row_damaged_fully(row) }
   end
@@ -235,12 +242,13 @@ class Termisu::Buffer
     return unless scroll = @pending_scroll
     @pending_scroll = nil
     return unless yield *scroll
-    shift_rows(@front_keys, @front_graphemes, *scroll, INVALID_KEY)
+    shift_rows(@front_keys, @front_graphemes, @front_links, *scroll, INVALID_KEY)
   end
 
-  private def shift_rows(keys, graphemes, top, bottom, lines, blank)
+  private def shift_rows(keys, graphemes, links, top, bottom, lines, blank)
     shift_plane(keys, top, bottom, lines, @width, blank)
     shift_plane(graphemes, top, bottom, lines, @width, "")
+    shift_plane(links, top, bottom, lines, @width, nil) if links
   end
 
   private def shift_plane(plane : Array(T), top, bottom, lines, stride, blank : T) : Nil forall T
@@ -264,6 +272,7 @@ class Termisu::Buffer
       row_start = row * @width
       @back_keys.fill(Cell::DEFAULT_KEY, row_start, @width)
       @graphemes.fill("", row_start, @width)
+      @links.try(&.fill(nil, row_start, @width))
 
       @row_non_default_counts[row] = 0
       mark_row_damaged_fully(row)
@@ -288,6 +297,7 @@ class Termisu::Buffer
     # Note: This intentionally uses a width 0 non-continuation key as sentinel.
     @front_keys.fill(INVALID_KEY)
     @front_graphemes.fill("")
+    @front_links.try(&.fill(nil))
     @render_state.reset
     mark_all_rows_dirty
   end
@@ -408,6 +418,8 @@ class Termisu::Buffer
       end
     end
 
+    @links = resized_links(@links, @back_keys, new_back, new_width)
+    @front_links = resized_links(@front_links, @front_keys, new_front, new_width)
     @width = new_width
     @height = new_height
     @back_keys = new_back
@@ -420,6 +432,25 @@ class Termisu::Buffer
     @any_dirty = @height > 0
     @dirty_min_idx = Array(Int32).new(@height) { |row| row * @width }
     @dirty_max_idx = Array(Int32).new(@height) { |row| row * @width + @width - 1 }
+  end
+
+  private def assign_link(index : Int32, link : Hyperlink?) : Nil
+    if link && !@links
+      @links = Array(Hyperlink?).new(@back_keys.size, nil)
+      @front_links = Array(Hyperlink?).new(@back_keys.size, nil)
+    end
+    @links.try { |links| links[index] = link }
+  end
+
+  private def resized_links(links, old_keys, new_keys, width)
+    return unless links
+
+    Array(Hyperlink?).new(new_keys.size) do |idx|
+      row, col = idx.divmod(width)
+      next if row >= @height || col >= @width
+      old_idx = row * @width + col
+      links[old_idx] if old_keys[old_idx] == new_keys[idx]
+    end
   end
 
   private def checked_cell_count(width : Int32, height : Int32) : Int32
@@ -503,12 +534,14 @@ class Termisu::Buffer
   # - per-row damage ranges (for bounded diff scans)
   #
   # Only non-ASCII text needs storage outside the key.
-  private def assign_back_key(index : Int32, row : Int32, new_key : UInt128, grapheme : String) : Nil
+  private def assign_back_key(index : Int32, row : Int32, new_key : UInt128, grapheme : String, link : Hyperlink? = nil) : Nil
     old_key = @back_keys[index]
-    return if old_key == new_key && (!Cell.key_has_text?(new_key) || @graphemes[index] == grapheme)
+    old_link = @links.try(&.[index])
+    return if old_link == link && old_key == new_key && (!Cell.key_has_text?(new_key) || @graphemes[index] == grapheme)
 
-    old_default = old_key == Cell::DEFAULT_KEY
-    new_default = new_key == Cell::DEFAULT_KEY
+    assign_link(index, link)
+    old_default = old_key == Cell::DEFAULT_KEY && old_link.nil?
+    new_default = new_key == Cell::DEFAULT_KEY && link.nil?
     if old_default != new_default
       @row_non_default_counts[row] += new_default ? -1 : 1
     end
@@ -583,7 +616,7 @@ class Termisu::Buffer
       count = 0
 
       while idx < row_end
-        count += 1 unless @back_keys[idx] == Cell::DEFAULT_KEY
+        count += 1 unless @back_keys[idx] == Cell::DEFAULT_KEY && @links.try(&.[idx]).nil?
         idx += 1
       end
 
@@ -663,6 +696,7 @@ class Termisu::Buffer
 
   private def matches_front?(key : UInt128, idx : Int32) : Bool
     return false unless key == @front_keys.unsafe_fetch(idx)
+    return false unless @links.try(&.[idx]) == @front_links.try(&.[idx])
     !Cell.key_has_text?(key) || @graphemes.unsafe_fetch(idx) == @front_graphemes.unsafe_fetch(idx)
   end
 
@@ -676,6 +710,7 @@ class Termisu::Buffer
   ) : Int32
     batch_start = col
     batch_style = first_key & Cell::KEY_STYLE_MASK
+    link = @links.try(&.[row_start + col])
 
     @batch_buffer.clear
     columns_advanced = 0
@@ -693,6 +728,7 @@ class Termisu::Buffer
       end
 
       break if (back_key & Cell::KEY_STYLE_MASK) != batch_style
+      break if @links.try(&.[idx]) != link
 
       # ASCII graphemes are the key's grapheme-id byte.
       gid = Cell.key_grapheme_id(back_key)
@@ -710,7 +746,7 @@ class Termisu::Buffer
 
     acs.try(&.finish(@batch_buffer))
     render_batch(renderer, batch_start, row, @batch_buffer.to_slice,
-      first_key, columns_advanced)
+      first_key, columns_advanced, link)
     commit_front_batch(row_start, batch_start, col)
     col
   end
@@ -724,6 +760,7 @@ class Termisu::Buffer
       idx = row_start + col
       @front_keys.unsafe_put(idx, @back_keys.unsafe_fetch(idx))
       @front_graphemes.unsafe_put(idx, @graphemes.unsafe_fetch(idx))
+      @front_links.try { |front| front[idx] = @links.try(&.[idx]) }
       col += 1
     end
   end
@@ -747,6 +784,7 @@ class Termisu::Buffer
     chars : Bytes,
     key : UInt128,
     columns_advanced : Int32,
+    link : Hyperlink?,
   )
     return if chars.empty?
 
@@ -755,6 +793,10 @@ class Termisu::Buffer
     # Apply style only if changed
     @render_state.apply_style(renderer, Cell.key_fg(key), Cell.key_bg(key), Cell.key_attr(key), Cell.key_underline(key))
 
-    renderer.write(chars, columns_advanced)
+    if link
+      renderer.write_linked(chars, columns_advanced, link)
+    else
+      renderer.write(chars, columns_advanced)
+    end
   end
 end
