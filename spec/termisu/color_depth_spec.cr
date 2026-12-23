@@ -64,6 +64,24 @@ describe Termisu::ColorDepth do
     terminal.try &.close
   end
 
+  it "uses exact cube endpoints for RGB black and white without changing manual conversion" do
+    terminal = CaptureTerminal.new
+    terminal.color_depth = :ansi256
+    terminal.reset_attributes
+    terminal.clear_captured
+    black = Termisu::Color.rgb(0, 0, 0)
+    white = Termisu::Color.rgb(255, 255, 255)
+    none = Termisu::Attribute::None
+    terminal.apply_sgr(black, white, none, nil, nil, none)
+    terminal.foreground = Termisu::Color.ansi256(16)
+    terminal.background = Termisu::Color.ansi256(231)
+    terminal.output.should eq("\e[38;5;16;48;5;231m")
+    black.to_ansi256.index.should eq(232)
+    white.to_ansi256.index.should eq(255)
+  ensure
+    terminal.try &.close
+  end
+
   it "preserves ANSI-256 default resets at an ANSI-8 ceiling" do
     terminal = CaptureTerminal.new
     terminal.color_depth = :ansi8
