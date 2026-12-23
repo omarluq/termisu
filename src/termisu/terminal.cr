@@ -636,6 +636,7 @@ class Termisu::Terminal < Termisu::Renderer
       was_bracketed_paste = @bracketed_paste
       was_tracking_focus = focus_tracking?
       backup_cursor = @cursor
+      primary_error = nil.as(Exception?)
 
       begin
         # Mouse off before the block gets the tty, restored in the `ensure` from the local
@@ -668,31 +669,41 @@ class Termisu::Terminal < Termisu::Renderer
 
         # Switch mode via backend (handles termios and tracking)
         with_backend_mode(mode) { yield }
+      rescue error
+        primary_error = error
+        raise error
       ensure
-        lifecycle_log { Log.debug { "Exiting with_mode, restoring state" } }
-        if was_in_alternate && !@alternate_screen
-          enter_alternate_screen
-        end
+        restore_mode_state(was_tracking_focus, primary_error) do
+          lifecycle_log { Log.debug { "Exiting with_mode, restoring state" } }
+          if was_in_alternate && !@alternate_screen
+            enter_alternate_screen
+          end
 
-        @cursor = backup_cursor
-        apply_cursor_state
-        @mouse_enabled = was_mouse_enabled
-        restore_bracketed_paste was_bracketed_paste
-        apply_terminal_state
-        set_focus_tracking(was_tracking_focus)
-        # Always invalidate after non-raw modes - screen content is
-        # unpredictable after puts/print/gets during the mode block
-        invalidate_buffer unless mode == Terminal::Mode::None
-        # Reset cached style state so next render re-emits all escape sequences.
-        # External programs during the mode block may have changed terminal
-        # styling, making our cached fg/bg/attr assumptions stale.
-        reset_render_state
-        # Drop the cached size - external programs during the mode block may
-        # have resized the terminal, so the next size call re-queries live.
-        @cached_size = nil
-        flush
+          @cursor = backup_cursor
+          apply_cursor_state
+          @mouse_enabled = was_mouse_enabled
+          restore_bracketed_paste was_bracketed_paste
+          apply_terminal_state
+          # Always invalidate after non-raw modes - screen content is
+          # unpredictable after puts/print/gets during the mode block
+          invalidate_buffer unless mode == Terminal::Mode::None
+          # Reset cached style state so next render re-emits all escape sequences.
+          # External programs during the mode block may have changed terminal
+          # styling, making our cached fg/bg/attr assumptions stale.
+          reset_render_state
+          # Drop the cached size - external programs during the mode block may
+          # have resized the terminal, so the next size call re-queries live.
+          @cached_size = nil
+          flush
+        end
       end
     end
+  end
+
+  private def restore_mode_state(was_tracking_focus : Bool, primary_error : Exception?, &) : Nil
+    error = capture_cleanup_error(primary_error) { yield }
+    error = capture_cleanup_error(error) { set_focus_tracking(was_tracking_focus) }
+    raise error if error && !primary_error
   end
 
   # Executes a block with cooked (shell-like) mode.
