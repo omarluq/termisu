@@ -189,7 +189,12 @@ class Termisu::Terminal < Termisu::Renderer
 
   private def output_color(color : Color) : Color
     return color if @color_depth.rgb? || color.mode.ansi8? || color.default?
-    return color.to_ansi256 if @color_depth.ansi256?
+    if @color_depth.ansi256?
+      # Manual conversion clamps grays to the ramp, which excludes exact black and white.
+      return Color.ansi256(16) if color == Color.rgb(0, 0, 0)
+      return Color.ansi256(231) if color == Color.rgb(255, 255, 255)
+      return color.to_ansi256
+    end
     return Color.ansi8(color.index) if color.mode.ansi256? && color.index < 8
     color.to_ansi8
   end
