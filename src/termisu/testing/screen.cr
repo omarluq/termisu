@@ -256,7 +256,11 @@ module Termisu::Testing
     end
 
     private def style_key(cell : Cell) : String
-      "fg=#{color_name(cell.fg)} bg=#{color_name(cell.bg)} attr=#{cell.attr.to_s.gsub(" | ", "|")}"
+      key = "fg=#{color_name(cell.fg)} bg=#{color_name(cell.bg)} attr=#{cell.attr.to_s.gsub(" | ", "|")}"
+      return key unless cell.attr.underline?
+      style, color = cell.underline_style, cell.underline_color
+      return key if style.single? && color.default?
+      "#{key} underline_style=#{style} underline_color=#{color_name(color)}"
     end
 
     private def color_name(color : Color) : String

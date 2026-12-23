@@ -157,6 +157,17 @@ describe Termisu::UnderlineStyle do
     end
   end
 
+  it "groups equal decorations but separates shape and color changes in styled snapshots" do
+    screen = Termisu::Testing::Screen.new(5, 1)
+    screen.feed("\e[4:3;58;5;1mab\e[4:5mc\e[58;5;2md\e[4;59me")
+    snapshot = screen.to_styled_s
+    prefix = "fg=default bg=default attr=Underline"
+    snapshot.should contain(%(r0 c0-1 "ab" #{prefix} underline_style=Curly underline_color=ansi256(1)))
+    snapshot.should contain(%(r0 c2 "c" #{prefix} underline_style=Dashed underline_color=ansi256(1)))
+    snapshot.should contain(%(r0 c3 "d" #{prefix} underline_style=Dashed underline_color=ansi256(2)))
+    snapshot.should contain(%(r0 c4 "e" #{prefix}\n))
+  end
+
   it "distinguishes subparameters from separate attributes across screen reads" do
     screen = Termisu::Testing::Screen.new(6, 1)
     screen.feed("\e[4:")
