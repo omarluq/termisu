@@ -13,7 +13,7 @@ on:
       - ".github/workflows/benchmarks.yml"
 jobs:
   benchmark:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     env:
       GC_MARKERS: "2"
