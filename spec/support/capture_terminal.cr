@@ -133,9 +133,9 @@ class CaptureTerminal < Termisu::Terminal
 
     @closed = true
     disable_mouse
+    disable_focus_tracking
     disable_enhanced_keyboard
     disable_bracketed_paste
-    disable_focus_tracking
     exit_alternate_screen
     disable_raw_mode
     @backend.close

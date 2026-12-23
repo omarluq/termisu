@@ -67,6 +67,11 @@ private class FaultInjectingTerminal < Termisu::Terminal
     raise "mouse cleanup failed"
   end
 
+  def disable_focus_tracking : Nil
+    @cleanup_calls << "focus"
+    raise "focus cleanup failed"
+  end
+
   def disable_enhanced_keyboard
     @cleanup_calls << "keyboard"
     raise "keyboard cleanup failed"
@@ -252,7 +257,7 @@ describe Termisu::Terminal do
 
       expect_raises(Exception, "mouse cleanup failed") { terminal.close }
 
-      terminal.cleanup_calls.should eq(["mouse", "keyboard", "paste", "screen"])
+      terminal.cleanup_calls.should eq(["mouse", "focus", "keyboard", "paste", "screen"])
       backend.close_calls.should eq(1)
       expect_raises(IO::Error) { backend.write("closed") }
 
