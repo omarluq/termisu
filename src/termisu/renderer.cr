@@ -23,6 +23,11 @@ abstract class Termisu::Renderer
     write(String.new(data), columns_advanced)
   end
 
+  # Renderers without OSC 8 support still display the label.
+  def write_linked(data : Bytes, columns_advanced : Int32, link : Hyperlink)
+    write(data, columns_advanced)
+  end
+
   # Optional encoding for buffered cells only, never raw writes.
   def acs_encoder : ACS?
     nil

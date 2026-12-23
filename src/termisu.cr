@@ -271,6 +271,7 @@ class Termisu
   # - attr: Text attributes (default: None)
   # - underline_style: Underline variant, e.g. `:curly` (implies Underline)
   # - underline_color: Independent color (defaults to following the foreground)
+  # - link: Optional `Hyperlink`; omitting it clears the previous link.
   #
   # Returns false if the input is invalid for display or does not fit at (x, y).
   #
@@ -293,6 +294,9 @@ class Termisu
 
   # Prefer terminal line graphics for supported single-line box glyphs (default: false).
   delegate acs?, :acs=, to: @terminal
+
+  # OSC 8 output defaults to true. Disable it for plain labels without losing cell links.
+  delegate hyperlinks?, :hyperlinks=, to: @terminal
 
   # Clears the cell buffer (fills with spaces).
   #

@@ -234,6 +234,24 @@ private class SyncFaultTerminal < CaptureTerminal
 end
 
 describe "Synchronized Update Emission" do
+  it "retries OSC 8 closure before raw writes after a partial frame flush" do
+    backend = DirectFailureBackend.new
+    terminal = Termisu::Terminal.new(backend: backend, sync_updates: false)
+    {"quit", "quit".to_slice}.each do |text|
+      terminal.set_cell(0, 0, 'X', link: Termisu::Hyperlink.new("https://example.org"))
+      backend.failure = DirectFailureBackend::Failure::Flush
+      expect_raises(Exception, "injected direct flush failure") { terminal.sync }
+      backend.failure = DirectFailureBackend::Failure::Write
+      expect_raises(Exception, "injected direct write failure") { terminal.write(text) }
+      backend.events.clear
+      terminal.write(text)
+      terminal.write(text)
+      backend.events.should eq(["\e\\\e]8;;\e\\", "<flush>", "quit", "quit"])
+    end
+  ensure
+    terminal.try &.close
+  end
+
   it "recovers a failed ACS write before raw strings or bytes, retrying a failed exit" do
     backend = DirectFailureBackend.new
     caps = {"acsc" => "qq", "smacs" => "\e(0", "rmacs" => "\e(B"}

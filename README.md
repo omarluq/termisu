@@ -115,6 +115,20 @@ set `termisu.acs = true` before rendering ordinary cells such as
 Missing or unsafe mappings fall back to Unicode; cells keep their original text
 and width. Leave ACS off if your UTF-8 terminal ignores charset switches.
 
+For OSC 8 hyperlinks, reuse a target across cells. An optional stable ID groups
+fragments across partial redraws. Writing a cell without `link:` removes its link.
+
+```crystal
+link = Termisu::Hyperlink.new("https://example.org/docs", id: "docs")
+"Docs".each_char_with_index { |ch, x| termisu.set_cell(x, 0, ch, link: link) }
+termisu.render
+```
+
+Use trusted absolute ASCII URIs (up to 2048 bytes; percent-encode `;` and
+non-ASCII text) and IDs of 1–128 ASCII letters, digits or `._~-`. Termisu does
+not restrict URI schemes. Set `termisu.hyperlinks = false` for plain labels on
+unsupported terminals. The buffer retains links separately from packed cell keys.
+
 To keep a header and footer fixed, scroll the full rows between them (height ≥ 3):
 
 ```crystal

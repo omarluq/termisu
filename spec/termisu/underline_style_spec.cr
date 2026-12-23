@@ -21,6 +21,21 @@ private class LegacyUnderlineCaps < Termisu::Terminfo
 end
 
 describe Termisu::UnderlineStyle do
+  it "keeps underline style and color independent of linked batches" do
+    terminal = UnderlineCapture.new(sync_updates: false)
+    terminal.extended_underlines = true
+    link = Termisu::Hyperlink.new("https://example.org")
+    color = Termisu::Color.red
+    terminal.set_cell(0, 0, "A", underline_style: :curly, underline_color: color, link: link)
+    terminal.set_cell(1, 0, 'B', underline_style: :curly, underline_color: color, link: link)
+    terminal.render
+    terminal.output.should contain("4:3;58;5;1;37;49m#{link.opening}AB\e]8;;\e\\")
+    cell = terminal.get_cell(0, 0).as(Termisu::Cell)
+    cell.link.should eq(link)
+    cell.underline_style.should eq(Termisu::UnderlineStyle::Curly)
+    cell.underline_color.should eq(color)
+  end
+
   it "preserves public single underline keys and plain output" do
     legacy = Termisu::Cell.new("a", attr: Termisu::Attribute::Underline)
     legacy.key.should eq(2_u128 | (8_u128 << 16) | (97_u128 << 84) | (1_u128 << 116))
