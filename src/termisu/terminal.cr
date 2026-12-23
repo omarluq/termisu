@@ -46,6 +46,7 @@ class Termisu::Terminal < Termisu::Renderer
   @cached_fg : Color?
   @cached_bg : Color?
   @cached_attr : Attribute = Attribute::None
+  @cached_underline = {UnderlineStyle::None, Color.default}
   @cached_attr_known : Bool = true
 
   # Cached terminal size to avoid a TIOCGWINSZ ioctl per write/move_cursor.
@@ -175,8 +176,18 @@ class Termisu::Terminal < Termisu::Renderer
     @cached_fg = nil
     @cached_bg = nil
     @cached_attr = Attribute::None
+    @cached_underline = {UnderlineStyle::None, Color.default}
     @cached_attr_known = false
     @established_cursor = nil
+  end
+
+  # Opt in only on terminals supporting SGR 4:n and 58/59.
+  getter? extended_underlines : Bool = false
+
+  def extended_underlines=(enabled : Bool) : Nil
+    return if @extended_underlines == enabled
+    @extended_underlines = enabled
+    invalidate_physical_render_state
   end
 
   # The effective output ceiling; RGB preserves the requested color modes.
@@ -290,6 +301,7 @@ class Termisu::Terminal < Termisu::Renderer
       state.fg = @cached_fg
       state.bg = @cached_bg
       state.attr = @cached_attr
+      state.underline = @cached_underline
     else
       state.reset
     end
@@ -326,6 +338,29 @@ class Termisu::Terminal < Termisu::Renderer
     # terminfo-driven decomposition (mirrors the cup_is_standard? guard).
     return super unless @terminfo.attrs_are_standard?
 
+    style = attr.underline? ? UnderlineStyle::Single : UnderlineStyle::None
+    emit_sgr(fg, bg, attr, {style, Color.default})
+  end
+
+  def apply_styled_sgr(
+    fg : Color, bg : Color, attr : Attribute,
+    old_fg : Color?, old_bg : Color?, old_attr : Attribute,
+    underline : Tuple(UnderlineStyle, Color),
+  ) : Nil
+    return super unless @extended_underlines && @terminfo.attrs_are_standard?
+    ensure_style_state
+    style, color = underline
+    if !attr.underline? || style.none?
+      return apply_sgr(fg, bg, attr, old_fg, old_bg, old_attr)
+    end
+    raise ArgumentError.new("Invalid underline style") if style.value > UnderlineStyle::Dashed.value
+    color = output_color(color)
+    # SGR 58 has a single indexed palette: ANSI8 and ANSI256 share slots 0..7.
+    color = Color.ansi256(color.index) if color.mode.ansi8? && !color.default?
+    emit_sgr(fg, bg, attr, {style, color})
+  end
+
+  private def emit_sgr(fg : Color, bg : Color, attr : Attribute, underline : Tuple(UnderlineStyle, Color)) : Nil
     cached_attr = @cached_attr
     removed = cached_attr & ~attr
     added = attr & ~cached_attr
@@ -333,20 +368,20 @@ class Termisu::Terminal < Termisu::Renderer
     bg = output_color(bg)
     fg_changed = @cached_fg != fg
     bg_changed = @cached_bg != bg
-    # Explicit None comparisons: the flags-generated `none?` predicate is
-    # `includes?(None)`, which is vacuously true for every value.
-    return if removed == Attribute::None && added == Attribute::None && !fg_changed && !bg_changed
+    return if attr == cached_attr && !fg_changed && !bg_changed && underline == @cached_underline
 
     buf = @seq_buffer
     buf.clear
     buf << "\e["
-    append_attr_params(buf, attr, cached_attr, removed, added)
+    append_attr_params(buf, attr, cached_attr, removed, added, underline[0])
+    append_underline_color(buf, underline[1]) if underline[1] != @cached_underline[1]
     append_color_param(buf, fg, foreground: true) if fg_changed
     append_color_param(buf, bg, foreground: false) if bg_changed
     buf.write_byte 0x6D_u8 # 'm'
     write(buf.to_slice)
 
     @cached_attr = attr
+    @cached_underline = underline
     @cached_attr_known = true
     @cached_fg = fg
     @cached_bg = bg
@@ -362,6 +397,7 @@ class Termisu::Terminal < Termisu::Renderer
     cached_attr : Attribute,
     removed : Attribute,
     added : Attribute,
+    style : UnderlineStyle,
   ) : Nil
     intensity_off = removed.bold? || removed.dim?
     sgr_param(buf, "22") if intensity_off
@@ -374,11 +410,27 @@ class Termisu::Terminal < Termisu::Renderer
     sgr_param(buf, "1") if attr.bold? && (intensity_off || !cached_attr.bold?)
     sgr_param(buf, "2") if attr.dim? && (intensity_off || !cached_attr.dim?)
     sgr_param(buf, "3") if added.cursive?
-    sgr_param(buf, "4") if added.underline?
+    if attr.underline? && (added.underline? || style != @cached_underline[0])
+      sgr_param(buf, UNDERLINE_PARAMS[style.value])
+    end
     sgr_param(buf, "5") if added.blink?
     sgr_param(buf, "7") if added.reverse?
     sgr_param(buf, "8") if added.hidden?
     sgr_param(buf, "9") if added.strikethrough?
+  end
+
+  private UNDERLINE_PARAMS = {"24", "4", "4:2", "4:3", "4:4", "4:5"}
+
+  private def append_underline_color(buf : IO::Memory, color : Color) : Nil
+    if color.default?
+      sgr_param(buf, "59")
+    elsif color.mode.rgb?
+      sgr_param(buf, "58;2;")
+      buf << DECIMAL[color.r] << ';' << DECIMAL[color.g] << ';' << DECIMAL[color.b]
+    else
+      sgr_param(buf, "58;5;")
+      buf << DECIMAL[color.index]
+    end
   end
 
   # Appends one SGR parameter, inserting the ';' separator when the buffer
@@ -423,6 +475,7 @@ class Termisu::Terminal < Termisu::Renderer
     @cached_fg = nil
     @cached_bg = nil
     @cached_attr = Attribute::None
+    @cached_underline = {UnderlineStyle::None, Color.default}
     @cached_attr_known = true
   end
 
@@ -443,6 +496,7 @@ class Termisu::Terminal < Termisu::Renderer
     ensure_style_state
     return if @cached_attr.underline?
     @cached_attr |= Attribute::Underline
+    @cached_underline = {UnderlineStyle::Single, Color.default}
     write(@terminfo.underline_seq)
   end
 
@@ -856,8 +910,12 @@ class Termisu::Terminal < Termisu::Renderer
     fg : Color = Color.white,
     bg : Color = Color.default,
     attr : Attribute = Attribute::None,
+    *,
+    underline_style : UnderlineStyle = UnderlineStyle::None,
+    underline_color : Color = Color.default,
   ) : Bool
-    accepted = @buffer.set_cell(x, y, grapheme, fg, bg, attr)
+    accepted = @buffer.set_cell(x, y, grapheme, fg, bg, attr,
+      underline_style: underline_style, underline_color: underline_color)
     @buffer_may_be_dirty = true if accepted
     accepted
   end
@@ -871,8 +929,12 @@ class Termisu::Terminal < Termisu::Renderer
     fg : Color = Color.white,
     bg : Color = Color.default,
     attr : Attribute = Attribute::None,
+    *,
+    underline_style : UnderlineStyle = UnderlineStyle::None,
+    underline_color : Color = Color.default,
   ) : Bool
-    accepted = @buffer.set_cell(x, y, ch, fg, bg, attr)
+    accepted = @buffer.set_cell(x, y, ch, fg, bg, attr,
+      underline_style: underline_style, underline_color: underline_color)
     @buffer_may_be_dirty = true if accepted
     accepted
   end

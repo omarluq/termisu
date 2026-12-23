@@ -136,4 +136,13 @@ abstract class Termisu::Renderer
     self.foreground = fg unless fg == old_fg
     self.background = bg unless bg == old_bg
   end
+
+  # Existing renderers receive the ordinary underline flag without extra requirements.
+  def apply_styled_sgr(
+    fg : Color, bg : Color, attr : Attribute,
+    old_fg : Color?, old_bg : Color?, old_attr : Attribute,
+    underline : Tuple(UnderlineStyle, Color),
+  ) : Nil
+    apply_sgr(fg, bg, attr, old_fg, old_bg, old_attr)
+  end
 end

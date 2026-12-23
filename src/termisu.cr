@@ -235,6 +235,13 @@ class Termisu
   # to prevent screen tearing. Enabled by default.
   delegate sync_updates?, to: @terminal
 
+  # Enable SGR 4:n and 58/59 on compatible terminals.
+  delegate extended_underlines?, to: @terminal
+
+  def extended_underlines=(enabled : Bool) : Nil
+    @terminal.extended_underlines = enabled
+  end
+
   # Resolved output ceiling. Assign :auto to detect it from TERM and COLORTERM.
   delegate color_depth, to: @terminal
 

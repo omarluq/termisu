@@ -464,6 +464,19 @@ attr = Termisu::Attribute::Bold | Termisu::Attribute::Underline
 strike = Termisu::Attribute::Strikethrough | Termisu::Attribute::Dim
 ```
 
+On terminals supporting [extended underlines](https://sw.kovidgoyal.net/kitty/underlines/),
+opt in to `:single`, `:double`, `:curly`, `:dotted` or `:dashed` and independent color:
+
+```crystal
+termisu.extended_underlines = true
+termisu.set_cell(0, 0, '!', underline_style: :curly, underline_color: Termisu::Color.red)
+```
+
+A non-default color alone implies single underline and follows `color_depth`.
+Omit the color to follow the foreground. With the option off (default), nonstandard
+attribute capabilities or a legacy renderer, decorated cells use plain underline.
+The Crystal options do not change ABI 2 or the Bun bindings.
+
 ### Keys
 
 ```crystal
