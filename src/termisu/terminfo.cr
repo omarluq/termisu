@@ -192,6 +192,9 @@ class Termisu::Terminfo
            Parser.parse?(data, required + ["cvvis"]) ||
            Parser.parse?(data, required + ["tsl", "fsl"]) ||
            Parser.parse(data, required)
+    if scroll = Parser.parse?(data, %w(csr ind ri))
+      caps.merge!(scroll)
+    end
     # Modern terminals need no delays. Strip them once, before caching or substituting parameters.
     caps.transform_values! { |value| strip_padding(value) }
     # Parse separately so a bad ACS offset cannot discard unrelated capabilities.
@@ -276,6 +279,14 @@ class Termisu::Terminfo
   end
 
   # --- Screen Control Sequences ---
+
+  # Only accelerate known DEC margins: recovery uses the parameterless DECSTBM reset.
+  def scroll_sequences(top : Int32, bottom : Int32, up : Bool) : Tuple(String, String)?
+    return unless cup_is_standard? && get_cap("csr") == "\e[%i%p1%d;%p2%dr"
+    step = get_cap(up ? "ind" : "ri")
+    return unless up ? (step == "\n" || step == "\eD") : step == "\eM"
+    {process_param_cap(nil, "csr", top, bottom), step}
+  end
 
   # Returns escape sequence to enter alternate screen (smcup).
   def enter_ca_seq : String

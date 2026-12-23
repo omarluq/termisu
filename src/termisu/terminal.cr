@@ -681,6 +681,7 @@ class Termisu::Terminal < Termisu::Renderer
     @mode_scope_gate.synchronize do
       raise IO::Error.new("Terminal is closed") if @terminal_closed.get
       recover_acs
+      recover_scroll_margins
 
       lifecycle_log { Log.debug { "Entering with_mode: #{mode}, preserve_screen: #{preserve_screen}" } }
       user_interactive = mode.canonical? || mode.echo?
@@ -839,6 +840,7 @@ class Termisu::Terminal < Termisu::Renderer
     error = capture_cleanup_error(error) { disable_enhanced_keyboard }
     error = capture_cleanup_error(error) { disable_bracketed_paste }
     error = capture_cleanup_error(error) { recover_acs }
+    error = capture_cleanup_error(error) { recover_scroll_margins }
     error = capture_cleanup_error(error) { exit_alternate_screen }
     # Backend#close restores termios and closes descriptors even if restoration
     # fails. Keep it last, but always reach it after escape-sequence failures.
@@ -954,6 +956,46 @@ class Termisu::Terminal < Termisu::Renderer
     @buffer.clear
   end
 
+  # Stage a full-width scroll without moving the logical cursor.
+  def scroll_rows(*, top : Int32, bottom : Int32, lines : Int32) : Nil
+    @buffer.scroll_rows(top: top, bottom: bottom, lines: lines)
+    @buffer_may_be_dirty = true unless lines.zero?
+  end
+
+  @restore_scroll_margins = false
+
+  private def scroll_region(top : Int32, bottom : Int32, lines : Int32) : Bool
+    return false unless sequences = @terminfo.scroll_sequences(top, bottom, lines > 0)
+    return false unless query_size == {@buffer.width, @buffer.height}
+
+    margins, step = sequences
+    reset_attributes
+    primary_error : Exception? = nil
+    @restore_scroll_margins = true
+    begin
+      write(margins)
+      @cursor.x, @cursor.y = -1, -1
+      move_cursor(0, lines > 0 ? bottom : top)
+      lines.abs.times { write(step) }
+    rescue error
+      primary_error = error
+    ensure
+      primary_error = capture_cleanup_error(primary_error) { write("\e[r") }
+      @cursor.x, @cursor.y = -1, -1
+    end
+    raise primary_error if primary_error
+    true
+  end
+
+  # A failed flush may have delivered the margins but not their reset.
+  private def recover_scroll_margins : Nil
+    return unless @restore_scroll_margins
+    write("\e[r")
+    apply_cursor_state
+    flush
+    @restore_scroll_margins = false
+  end
+
   # Renders cell buffer changes to the screen.
   #
   # Only cells that have changed since the last render are redrawn (diff-based).
@@ -967,7 +1009,9 @@ class Termisu::Terminal < Termisu::Renderer
       return
     end
 
+    established = !@established_cursor.nil?
     render_transaction do
+      @buffer.apply_pending_scroll { |top, bottom, lines| established && scroll_region(top, bottom, lines) }
       @buffer.render_to(self, auto_flush: false)
     end
     @established_cursor = @cursor
@@ -1005,6 +1049,7 @@ class Termisu::Terminal < Termisu::Renderer
 
     begin
       recover_acs
+      recover_scroll_margins
       begin_sync_update
       with_ephemeral_cursor { yield }
     rescue error
@@ -1017,6 +1062,7 @@ class Termisu::Terminal < Termisu::Renderer
     end
 
     raise primary_error if primary_error
+    @restore_scroll_margins = false
   end
 
   # Emits BSU (Begin Synchronized Update) sequence if sync_updates is enabled.
