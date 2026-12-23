@@ -189,7 +189,9 @@ class Termisu::Terminal < Termisu::Renderer
 
   private def output_color(color : Color) : Color
     return color if @color_depth.rgb? || color.mode.ansi8? || color.default?
-    @color_depth.ansi8? ? color.to_ansi8 : color.to_ansi256
+    return color.to_ansi256 if @color_depth.ansi256?
+    return Color.ansi8(color.index) if color.mode.ansi256? && color.index < 8
+    color.to_ansi8
   end
 
   # Precomputed SGR color sequences, indexed by color index.

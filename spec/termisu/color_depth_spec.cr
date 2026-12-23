@@ -79,6 +79,20 @@ describe Termisu::ColorDepth do
     terminal.try &.close
   end
 
+  it "keeps the eight shared palette indices and caches their basic equivalents" do
+    terminal = CaptureTerminal.new
+    terminal.color_depth = :ansi8
+    terminal.reset_attributes
+    8.times do |index|
+      terminal.clear_captured
+      terminal.foreground = Termisu::Color.ansi256(index)
+      terminal.foreground = Termisu::Color.ansi8(index)
+      terminal.output.should eq("\e[3#{index}m")
+    end
+  ensure
+    terminal.try &.close
+  end
+
   it "repaints unchanged cells at the new ceiling without losing logical colors" do
     terminal = CaptureTerminal.new(sync_updates: false)
     orange = Termisu::Color.rgb(255, 128, 0)
