@@ -54,6 +54,8 @@ private def append_parser_event(io : IO, event : Termisu::Event::Any?) : Nil
   when Termisu::Event::Mouse
     io << "M:" << event.x << ':' << event.y << ':' << event.button.value
     io << ':' << event.modifiers.value << ':' << (event.motion? ? 1 : 0)
+  when Termisu::Event::Focus
+    io << "F:" << event.focused?
   when Termisu::Event::Preedit
     io << "P:"
     event.text.to_slice.each { |byte| io << byte.to_s(16) << ',' }

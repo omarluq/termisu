@@ -173,6 +173,9 @@ class Termisu::Input::Parser
   # started, an incomplete sequence is bounded by the escape ambiguity window.
   @parse_deadline : MonotonicTime? = nil
 
+  # Consult the terminal's live state, including temporary mode suspensions.
+  setter focus_tracking_enabled : Proc(Bool)?
+
   def initialize(@reader : Reader)
   end
 
@@ -567,6 +570,10 @@ class Termisu::Input::Parser
     # fast path below — otherwise '[' is consumed as a final byte and the
     # trailing key letter is lost.
     return parse_linux_console_key if first == '['.ord
+
+    if (first == 'I'.ord || first == 'O'.ord) && @focus_tracking_enabled.try(&.call)
+      return Event::Focus.new(first == 'I'.ord)
+    end
 
     # Fast path: parameterless CSI keys (\e[A, \e[Z, bare \e[u, \e[~).
     return decode_csi_key(Bytes.empty, first.unsafe_chr) if 0x40 <= first <= 0x7E

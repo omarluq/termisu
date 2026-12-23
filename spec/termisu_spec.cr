@@ -240,6 +240,22 @@ private class FinishedTimerTermisu < Termisu
   end
 end
 
+private class FocusPipeTerminal < CaptureTerminal
+  def initialize(@fake_infd : Int32)
+    super(sync_updates: false)
+  end
+end
+
+private class FocusPipeTermisu < Termisu
+  def initialize(@input_fd : Int32)
+    super(sync_updates: false)
+  end
+
+  protected def build_terminal(sync_updates : Bool) : Termisu::Terminal
+    FocusPipeTerminal.new(@input_fd)
+  end
+end
+
 private class LifecycleTermisu < Termisu
   class_property last_terminal : LifecycleTerminal?
   class_property last_event_loop : LifecycleEventLoop?
@@ -280,6 +296,27 @@ class Termisu
 end
 
 describe Termisu do
+  it "delivers focus only while enabled and leaves leased bytes untouched" do
+    read_fd, write_fd = create_pipe
+    termisu = FocusPipeTermisu.new(read_fd)
+    termisu.enable_focus_tracking
+    LibC.write(write_fd, "\e[I".to_unsafe, 3).should eq(3)
+    termisu.poll_event(1.second).as(Termisu::Event::Focus).focused?.should be_true
+    termisu.with_raw_input do
+      LibC.write(write_fd, "\e[O".to_unsafe, 3).should eq(3)
+      termisu.read_bytes(3).should eq("\e[O".to_slice)
+    end
+    LibC.write(write_fd, "\e[O".to_unsafe, 3).should eq(3)
+    termisu.poll_event(1.second).as(Termisu::Event::Focus).focused?.should be_false
+    termisu.disable_focus_tracking
+    LibC.write(write_fd, "\e[I".to_unsafe, 3).should eq(3)
+    termisu.poll_event(1.second).as(Termisu::Event::Key).key.unknown?.should be_true
+  ensure
+    termisu.try &.close
+    LibC.close(read_fd) if read_fd
+    LibC.close(write_fd) if write_fd
+  end
+
   it "has a version number" do
     Termisu::VERSION.should_not be_nil
   end

@@ -28,6 +28,7 @@ class Termisu::Terminal < Termisu::Renderer
   @mouse_enabled : Bool = false
   @enhanced_keyboard : Bool = false
   @bracketed_paste : Bool = false
+  @focus_tracking = Atomic(Bool).new(false)
   @sync_updates : Bool = true
   @mode_scope_gate = ModeScopeGate.new
   @terminal_closed = Atomic(Bool).new(false)
@@ -632,6 +633,7 @@ class Termisu::Terminal < Termisu::Renderer
       was_in_alternate = @alternate_screen
       was_mouse_enabled = @mouse_enabled
       was_bracketed_paste = @bracketed_paste
+      was_tracking_focus = focus_tracking?
       backup_cursor = @cursor
 
       begin
@@ -655,6 +657,7 @@ class Termisu::Terminal < Termisu::Renderer
         # a method rather than inlined next to it only to hold `with_mode` under the
         # cyclomatic-complexity limit; the ordering requirement is identical.
         suspend_bracketed_paste
+        set_focus_tracking(false)
 
         @cursor = Cursor.new visible: true
         apply_cursor_state
@@ -675,6 +678,7 @@ class Termisu::Terminal < Termisu::Renderer
         @mouse_enabled = was_mouse_enabled
         restore_bracketed_paste was_bracketed_paste
         apply_terminal_state
+        set_focus_tracking(was_tracking_focus)
         # Always invalidate after non-raw modes - screen content is
         # unpredictable after puts/print/gets during the mode block
         invalidate_buffer unless mode == Terminal::Mode::None
@@ -765,6 +769,7 @@ class Termisu::Terminal < Termisu::Renderer
     error = capture_cleanup_error(nil) { disable_mouse }
     error = capture_cleanup_error(error) { disable_enhanced_keyboard }
     error = capture_cleanup_error(error) { disable_bracketed_paste }
+    error = capture_cleanup_error(error) { disable_focus_tracking }
     error = capture_cleanup_error(error) { exit_alternate_screen }
     # Backend#close restores termios and closes descriptors even if restoration
     # fails. Keep it last, but always reach it after escape-sequence failures.
@@ -1126,6 +1131,32 @@ class Termisu::Terminal < Termisu::Renderer
   # Returns whether bracketed paste mode is currently enabled.
   def bracketed_paste? : Bool
     @bracketed_paste
+  end
+
+  # Requests xterm focus reports independently of mouse tracking.
+  def enable_focus_tracking : Nil
+    @mode_scope_gate.synchronize do
+      raise IO::Error.new("Terminal is closed") if @terminal_closed.get
+      set_focus_tracking(true)
+    end
+  end
+
+  def disable_focus_tracking : Nil
+    @mode_scope_gate.synchronize { set_focus_tracking(false) }
+  end
+
+  def focus_tracking? : Bool
+    @focus_tracking.get
+  end
+
+  private def set_focus_tracking(enabled : Bool) : Nil
+    return if focus_tracking? == enabled
+
+    # Arm parsing before the terminal can respond; retain ownership until reset flushes.
+    @focus_tracking.set(true) if enabled
+    write(enabled ? "\e[?1004h" : "\e[?1004l")
+    flush
+    @focus_tracking.set(false) unless enabled
   end
 
   private def apply_terminal_state

@@ -18,6 +18,16 @@ private def abi_color(
 end
 
 describe Termisu::FFI::Conversions do
+  it "keeps Crystal-only focus reports compatible with ABI 2 unknown keys" do
+    {true, false}.each do |focused|
+      event = Termisu::FFI::Conversions.to_abi_event(Termisu::Event::Focus.new(focused))
+      event.event_type.should eq(Termisu::FFI::EventType::Key.value)
+      event.key_code.should eq(Termisu::Input::Key::Unknown.value)
+      event.key_char.should eq(-1)
+      event.modifiers.should eq(0)
+    end
+  end
+
   it "converts valid and invalid Unicode codepoints" do
     Termisu::FFI::Conversions.codepoint_to_char('A'.ord.to_u32).should eq('A')
     expect_raises(ArgumentError, /Invalid Unicode codepoint/) do

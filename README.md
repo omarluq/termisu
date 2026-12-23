@@ -145,7 +145,7 @@ end
 
 ### Event Types
 
-`Event::Any` is the union type: `Event::Key | Event::Mouse | Event::Resize | Event::Tick | Event::ModeChange`
+`Event::Any` is the union type: `Event::Key | Event::Mouse | Event::Resize | Event::Tick | Event::ModeChange | Event::Preedit | Event::Focus`
 
 ```crystal
 # Event::Key - Keyboard input
@@ -190,6 +190,24 @@ event.from_raw?                    # Transitioning from raw mode?
 event.to_user_interactive?         # Entering canonical/echo mode?
 event.from_user_interactive?       # Leaving canonical/echo mode?
 ```
+
+### Focus tracking (Crystal)
+
+```crystal
+termisu.enable_focus_tracking
+termisu.each_event do |event|
+  case event
+  when Termisu::Event::Focus then redraw if event.focused? # false on focus loss
+  when Termisu::Event::Key   then break if event.ctrl_c?
+  end
+end
+termisu.disable_focus_tracking
+```
+
+Tracking is off by default and independent of mouse input. `focus_tracking?` reports
+whether Termisu requested mode 1004, not whether the window is focused. Supported
+terminals send focus changes; `suspend` temporarily disables reporting and `close`
+resets it. `with_raw_input` receives the original bytes, including focus reports.
 
 ### Mouse & Keyboard
 
