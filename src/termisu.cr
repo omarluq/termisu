@@ -274,6 +274,9 @@ class Termisu
   # ```
   delegate set_cell, to: @terminal
 
+  # Prefer terminal line graphics for supported single-line box glyphs (default: false).
+  delegate acs?, :acs=, to: @terminal
+
   # Clears the cell buffer (fills with spaces).
   #
   # Note: This clears the buffer, not the screen. Call render() to apply.

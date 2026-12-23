@@ -171,6 +171,7 @@ class Termisu::Terminal < Termisu::Renderer
   # - clear_screen
   # - reset_attributes
   def reset_render_state
+    @acs_encoder.try(&.reset)
     @cached_fg = nil
     @cached_bg = nil
     @cached_attr = Attribute::None
@@ -782,6 +783,7 @@ class Termisu::Terminal < Termisu::Renderer
     error = capture_cleanup_error(error) { disable_focus_tracking }
     error = capture_cleanup_error(error) { disable_enhanced_keyboard }
     error = capture_cleanup_error(error) { disable_bracketed_paste }
+    error = capture_cleanup_error(error) { recover_acs }
     error = capture_cleanup_error(error) { exit_alternate_screen }
     # Backend#close restores termios and closes descriptors even if restoration
     # fails. Keep it last, but always reach it after escape-sequence failures.
@@ -797,6 +799,7 @@ class Termisu::Terminal < Termisu::Renderer
   end
 
   private def invalidate_physical_render_state : Nil
+    @pending_acs_exit ||= @acs_encoder.try(&.leave)
     @buffer.invalidate
     reset_render_state
   end
@@ -808,6 +811,26 @@ class Termisu::Terminal < Termisu::Renderer
   end
 
   # --- Cell Buffer Operations ---
+
+  getter? acs = false
+  getter acs_encoder : ACS?
+  @pending_acs_exit : String?
+
+  def acs=(enabled : Bool) : Bool
+    return enabled if enabled == @acs
+    @acs_encoder = enabled ? @terminfo.build_acs : nil
+    @buffer.invalidate
+    @buffer_may_be_dirty = true
+    @acs = enabled
+  end
+
+  # A failed batch or flush may have delivered smacs without rmacs.
+  private def recover_acs : Nil
+    return unless sequence = @pending_acs_exit
+    write(sequence)
+    flush
+    @pending_acs_exit = nil
+  end
 
   # Sets a cell at the specified position in the buffer.
   #
@@ -914,6 +937,7 @@ class Termisu::Terminal < Termisu::Renderer
     primary_error : Exception? = nil
 
     begin
+      recover_acs
       begin_sync_update
       with_ephemeral_cursor { yield }
     rescue error

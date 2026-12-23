@@ -23,6 +23,11 @@ abstract class Termisu::Renderer
     write(String.new(data), columns_advanced)
   end
 
+  # Optional encoding for buffered cells only, never raw writes.
+  def acs_encoder : ACS?
+    nil
+  end
+
   # Flushes any buffered output.
   abstract def flush
 

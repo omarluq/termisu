@@ -624,6 +624,7 @@ class Termisu::Buffer
 
     @batch_buffer.clear
     columns_advanced = 0
+    acs = renderer.acs_encoder
 
     while col < @width
       idx = row_start + col
@@ -641,7 +642,10 @@ class Termisu::Buffer
       # ASCII graphemes are the key's grapheme-id byte.
       gid = Cell.key_grapheme_id(back_key)
       if gid < 0x80
+        acs.try(&.finish(@batch_buffer))
         @batch_buffer.write_byte(gid.to_u8!)
+      elsif acs
+        acs.append(@batch_buffer, @graphemes.unsafe_fetch(idx))
       else
         @batch_buffer << @graphemes.unsafe_fetch(idx)
       end
@@ -649,6 +653,7 @@ class Termisu::Buffer
       col += 1
     end
 
+    acs.try(&.finish(@batch_buffer))
     render_batch(renderer, batch_start, row, @batch_buffer.to_slice,
       Cell.key_fg(first_key), Cell.key_bg(first_key), Cell.key_attr(first_key), columns_advanced)
     commit_front_batch(row_start, batch_start, col)
