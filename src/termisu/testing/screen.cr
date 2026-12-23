@@ -32,6 +32,7 @@ module Termisu::Testing
     @grid : Array(Array(Cell))
     @state : State = State::Ground
     @params : Array(Int32) = [] of Int32
+    @colon_params = [] of Int32
     @cur_param : Int32? = nil
     @csi_prefix : Char? = nil
     @csi_intermediate : Char? = nil
@@ -39,6 +40,8 @@ module Termisu::Testing
     @pen_fg : Color = Color.default
     @pen_bg : Color = Color.default
     @pen_attr : Attribute = Attribute::None
+    @pen_underline = UnderlineStyle::None
+    @pen_underline_color = Color.default
     # In-progress UTF-8 codepoint accumulation.
     @utf8 : Array(UInt8) = [] of UInt8
     @utf8_need : Int32 = 0
@@ -346,6 +349,7 @@ module Termisu::Testing
     private def start_csi : Nil
       @state = State::Csi
       @params.clear
+      @colon_params.clear
       @cur_param = nil
       @csi_prefix = nil
       @csi_intermediate = nil
@@ -356,7 +360,8 @@ module Termisu::Testing
       case b
       when 0x30..0x39 # 0-9
         @cur_param = (@cur_param || 0) * 10 + (b - 0x30)
-      when 0x3B, 0x3A # ; or : (treat sub-param separator as ;)
+      when 0x3B, 0x3A # ; or :
+        @colon_params << @params.size if ch == ':'
         @params << (@cur_param || 0)
         @cur_param = nil
       when 0x3C, 0x3D, 0x3E, 0x3F # < = > ? private prefix (first char only)
@@ -455,6 +460,10 @@ module Termisu::Testing
       code = params[i]
       case code
       when 0                then reset_pen
+      when 4                then return apply_underline(params, i)
+      when 24               then @pen_underline = UnderlineStyle::None
+      when 58               then return consume_extended_color(params, i)
+      when 59               then @pen_underline_color = Color.default
       when 1..9             then @pen_attr |= attr_for(code)
       when 22               then @pen_attr &= ~(Attribute::Bold | Attribute::Dim)
       when 23..29           then @pen_attr &= ~attr_for(code - 20)
@@ -464,10 +473,23 @@ module Termisu::Testing
       i + 1
     end
 
+    private def apply_underline(params : Array(Int32), i : Int32) : Int32
+      if @colon_params.includes?(i)
+        variant = params[i + 1]? || 0
+        @pen_underline = UnderlineStyle.new(variant.to_u8) if (0..5).includes?(variant)
+        i + 2
+      else
+        @pen_underline = UnderlineStyle::Single
+        i + 1
+      end
+    end
+
     private def reset_pen : Nil
       @pen_fg = Color.default
       @pen_bg = Color.default
       @pen_attr = Attribute::None
+      @pen_underline = UnderlineStyle::None
+      @pen_underline_color = Color.default
     end
 
     private def attr_for(code : Int32) : Attribute
@@ -487,7 +509,7 @@ module Termisu::Testing
     private def apply_fg(params : Array(Int32), i : Int32) : Int32
       code = params[i]
       case code
-      when 38     then return consume_extended_color(params, i, fg: true)
+      when 38     then return consume_extended_color(params, i)
       when 39     then @pen_fg = Color.default
       when 90..97 then @pen_fg = Color.ansi256(code - 90 + 8)
       else             @pen_fg = Color.ansi8(code - 30) # 30..37
@@ -498,7 +520,7 @@ module Termisu::Testing
     private def apply_bg(params : Array(Int32), i : Int32) : Int32
       code = params[i]
       case code
-      when 48       then return consume_extended_color(params, i, fg: false)
+      when 48       then return consume_extended_color(params, i)
       when 49       then @pen_bg = Color.default
       when 100..107 then @pen_bg = Color.ansi256(code - 100 + 8)
       else               @pen_bg = Color.ansi8(code - 40) # 40..47
@@ -506,28 +528,32 @@ module Termisu::Testing
       i + 1
     end
 
-    # Handles 38/48 ;5;n (ansi256) and ;2;r;g;b (rgb). Returns the index past the
+    # Handles 38/48/58 ;5;n (ansi256) and ;2;r;g;b (rgb). Returns the index past the
     # consumed params.
-    private def consume_extended_color(params : Array(Int32), i : Int32, *, fg : Bool) : Int32
+    private def consume_extended_color(params : Array(Int32), i : Int32) : Int32
       case params[i + 1]?
       when 5
         if idx = params[i + 2]?
-          assign_color(Color.ansi256(idx), fg)
+          assign_color(Color.ansi256(idx), params[i])
         end
         i + 3
       when 2
         r = params[i + 2]? || 0
         g = params[i + 3]? || 0
         b = params[i + 4]? || 0
-        assign_color(Color.rgb(r, g, b), fg)
+        assign_color(Color.rgb(r, g, b), params[i])
         i + 5
       else
         i + 1
       end
     end
 
-    private def assign_color(color : Color, fg : Bool) : Nil
-      fg ? (@pen_fg = color) : (@pen_bg = color)
+    private def assign_color(color : Color, code : Int32) : Nil
+      case code
+      when 38 then @pen_fg = color
+      when 48 then @pen_bg = color
+      when 58 then @pen_underline_color = color
+      end
     end
 
     # --- grid mutation ---
@@ -541,7 +567,8 @@ module Termisu::Testing
         line_feed
       end
 
-      @grid[@cursor_y][@cursor_x] = Cell.new(s, fg: @pen_fg, bg: @pen_bg, attr: @pen_attr)
+      @grid[@cursor_y][@cursor_x] = Cell.new(s, fg: @pen_fg, bg: @pen_bg, attr: @pen_attr,
+        underline_style: @pen_underline, underline_color: @pen_underline.none? ? Color.default : @pen_underline_color)
       if width == 2
         @grid[@cursor_y][@cursor_x + 1] = Cell.continuation if @cursor_x + 1 < @cols
         @cursor_x += 2

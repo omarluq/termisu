@@ -28,6 +28,7 @@ struct Termisu::RenderState
   # from an invalidated terminal whose active attributes are unknown.
   property attr : Attribute
   getter? attr_known : Bool
+  property underline : Tuple(UnderlineStyle, Color) = {UnderlineStyle::None, Color.default}
 
   def initialize
     @fg, @bg, @attr = default_state
@@ -37,6 +38,7 @@ struct Termisu::RenderState
   # Resets state to unknown (forces next render to emit all sequences).
   def reset
     @fg, @bg, @attr = default_state
+    @underline = {UnderlineStyle::None, Color.default}
     @attr_known = false
   end
 
@@ -53,18 +55,16 @@ struct Termisu::RenderState
     fg : Color,
     bg : Color,
     attr : Attribute,
+    underline : Tuple(UnderlineStyle, Color) = {UnderlineStyle::None, Color.default},
   ) : Bool
-    return false if @attr_known && attr == @attr && fg == @fg && bg == @bg
+    return false if @attr_known && attr == @attr && fg == @fg && bg == @bg && underline == @underline
 
     # Attribute::None is a valid known state, not an unknown-state sentinel.
     # After invalidation, clear every potentially active physical attribute
     # before applying the target style. The reset also invalidates colors.
-    if @attr_known
-      renderer.apply_sgr(fg, bg, attr, @fg, @bg, @attr)
-    else
-      renderer.reset_attributes
-      renderer.apply_sgr(fg, bg, attr, nil, nil, Attribute::None)
-    end
+    renderer.reset_attributes unless @attr_known
+    renderer.apply_styled_sgr(fg, bg, attr, @fg, @bg, @attr, underline)
+    @underline = underline
     @fg = fg
     @bg = bg
     @attr = attr

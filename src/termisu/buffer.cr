@@ -94,11 +94,14 @@ class Termisu::Buffer
     fg : Color = Color.white,
     bg : Color = Color.default,
     attr : Attribute = Attribute::None,
+    *,
+    underline_style : UnderlineStyle = UnderlineStyle::None,
+    underline_color : Color = Color.default,
   ) : Bool
     return false if out_of_bounds?(x, y)
 
     index = y * @width + x
-    style_key = Cell.style_key(fg, bg, attr)
+    style_key = Cell.style_key(fg, bg, attr, underline_style, underline_color)
     return true if current_cell_matches?(index, grapheme, style_key)
 
     grapheme = grapheme.scrub unless grapheme.ascii_only?
@@ -126,6 +129,9 @@ class Termisu::Buffer
     fg : Color = Color.white,
     bg : Color = Color.default,
     attr : Attribute = Attribute::None,
+    *,
+    underline_style : UnderlineStyle = UnderlineStyle::None,
+    underline_color : Color = Color.default,
   ) : Bool
     return false if out_of_bounds?(x, y)
 
@@ -134,7 +140,7 @@ class Termisu::Buffer
     return false if control_codepoint?(codepoint)
 
     index = y * @width + x
-    style_key = Cell.style_key(fg, bg, attr)
+    style_key = Cell.style_key(fg, bg, attr, underline_style, underline_color)
     return true if current_cell_matches?(index, ch, style_key)
 
     width = UnicodeWidth.codepoint_width(codepoint)
@@ -657,7 +663,7 @@ class Termisu::Buffer
 
     acs.try(&.finish(@batch_buffer))
     render_batch(renderer, batch_start, row, @batch_buffer.to_slice,
-      Cell.key_fg(first_key), Cell.key_bg(first_key), Cell.key_attr(first_key), columns_advanced)
+      first_key, columns_advanced)
     commit_front_batch(row_start, batch_start, col)
     col
   end
@@ -692,9 +698,7 @@ class Termisu::Buffer
     x : Int32,
     y : Int32,
     chars : Bytes,
-    fg : Color,
-    bg : Color,
-    attr : Attribute,
+    key : UInt128,
     columns_advanced : Int32,
   )
     return if chars.empty?
@@ -702,7 +706,7 @@ class Termisu::Buffer
     renderer.move_cursor(x, y)
 
     # Apply style only if changed
-    @render_state.apply_style(renderer, fg, bg, attr)
+    @render_state.apply_style(renderer, Cell.key_fg(key), Cell.key_bg(key), Cell.key_attr(key), Cell.key_underline(key))
 
     renderer.write(chars, columns_advanced)
   end

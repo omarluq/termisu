@@ -51,7 +51,8 @@ struct Termisu::Cell
   # Exporting a non-ASCII key permanently interns its text: a bare UInt128
   # can outlive every cell. Cell construction and rendering do not export keys.
   #
-  # Bit layout (LSB first):
+  # Legacy bit layout (LSB first); extended underlines use the alternate
+  # color layout in underline_style.cr, with bits 119..127 nonzero.
   # - 0..15    attr (UInt16 flags value)
   # - 16..49   fg color key (2-bit mode + 32-bit canonical payload)
   # - 50..83   bg color key (same encoding)
@@ -86,9 +87,8 @@ struct Termisu::Cell
   # continuation cells without materializing a Cell.
   CONTINUATION_KEY = Cell.new(continuation: true).key
 
-  # Style portion of a key (attr + fg + bg, bits 0..83). Cells with equal
-  # masked keys render with identical styling (see injectivity notes on #key).
-  KEY_STYLE_MASK = (1_u128 << 84) - 1
+  # Include the extended style tag as well as the legacy style fields.
+  KEY_STYLE_MASK = ((1_u128 << 84) - 1) | (UInt128::MAX << 119)
 
   # Only explicitly exported identities need process-lifetime storage.
   @@grapheme_intern = {} of String => UInt32
@@ -135,20 +135,41 @@ struct Termisu::Cell
     @fg : Color = Color.white,
     @bg : Color = Color.default,
     @attr : Attribute = Attribute::None,
+    *,
+    underline_style : UnderlineStyle = UnderlineStyle::None,
+    underline_color : Color = Color.default,
   )
+    @key = Cell.style_key(@fg, @bg, @attr, underline_style, underline_color)
+    @attr = Cell.key_attr(@key)
     self.grapheme = grapheme
   end
 
-  # Style setters splice only their own key field.
+  def underline_style : UnderlineStyle
+    Cell.key_underline(@key)[0]
+  end
+
+  def underline_color : Color
+    Cell.key_underline(@key)[1]
+  end
+
+  private def update_extended_style : UInt128
+    style, color = Cell.key_underline(@key)
+    style, color = UnderlineStyle::None, Color.default unless @attr.underline?
+    @key = (@key & ~KEY_STYLE_MASK) | Cell.style_key(@fg, @bg, @attr, style, color)
+  end
+
   def fg=(@fg : Color)
+    return update_extended_style unless (@key >> 119).zero?
     @key = (@key & ~FG_KEY_MASK) | (UInt128.new(Cell.color_key(@fg)) << 16)
   end
 
   def bg=(@bg : Color)
+    return update_extended_style unless (@key >> 119).zero?
     @key = (@key & ~BG_KEY_MASK) | (UInt128.new(Cell.color_key(@bg)) << 50)
   end
 
   def attr=(@attr : Attribute)
+    return update_extended_style unless (@key >> 119).zero?
     @key = (@key & ~ATTR_KEY_MASK) | UInt128.new(@attr.value)
   end
 
@@ -199,7 +220,7 @@ struct Termisu::Cell
   end
 
   private def compute_key : UInt128
-    Cell.validated_key(@grapheme, @width, @fg, @bg, @attr, @continuation)
+    Cell.validated_key(@grapheme, @width, @key & KEY_STYLE_MASK, @continuation)
   end
 
   # Builds a packed key for fields whose grapheme and width invariants have
@@ -230,7 +251,16 @@ struct Termisu::Cell
 
   # Packed style identity used to compare a submitted style with an existing
   # Buffer key before grapheme conversion.
-  protected def self.style_key(fg : Color, bg : Color, attr : Attribute) : UInt128
+  protected def self.style_key(
+    fg : Color, bg : Color, attr : Attribute,
+    style : UnderlineStyle = UnderlineStyle::None, color : Color = Color.default,
+  ) : UInt128
+    unless style.none? && color.default?
+      raise ArgumentError.new("Invalid underline style") if style.value > UnderlineStyle::Dashed.value
+      attr |= Attribute::Underline
+      style = UnderlineStyle::Single if style.none?
+      return extended_style(fg, bg, attr, style, color) unless style.single? && color.default?
+    end
     key = UInt128.new(attr.value)
     key |= UInt128.new(color_key(fg)) << 16
     key | (UInt128.new(color_key(bg)) << 50)
@@ -278,10 +308,12 @@ struct Termisu::Cell
   end
 
   protected def self.key_fg(key : UInt128) : Color
+    return expand_color((key >> 16) & COMPACT_MASK) unless (key >> 119).zero?
     color_from_key((key >> 16).to_u64! & COLOR_KEY_MASK)
   end
 
   protected def self.key_bg(key : UInt128) : Color
+    return expand_color((key >> 41) & COMPACT_MASK) unless (key >> 119).zero?
     color_from_key((key >> 50).to_u64! & COLOR_KEY_MASK)
   end
 
@@ -289,11 +321,12 @@ struct Termisu::Cell
   # Width and key are re-derived from the grapheme, which round-trips exactly
   # because the key was produced from the same grapheme content.
   protected def self.from_key(key : UInt128, grapheme : String) : Cell
+    style, color = key_underline(key)
     new(grapheme,
       continuation: key_continuation?(key),
       fg: key_fg(key),
       bg: key_bg(key),
-      attr: key_attr(key))
+      attr: key_attr(key), underline_style: style, underline_color: color)
   end
 
   private COLOR_KEY_MASK = (1_u64 << 34) - 1
