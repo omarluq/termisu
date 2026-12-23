@@ -29,6 +29,7 @@ class Termisu::Terminal < Termisu::Renderer
   @enhanced_keyboard : Bool = false
   @bracketed_paste : Bool = false
   @focus_tracking = Atomic(Bool).new(false)
+  @focus_state_uncertain = false
   @sync_updates : Bool = true
   @mode_scope_gate = ModeScopeGate.new
   @terminal_closed = Atomic(Bool).new(false)
@@ -1123,13 +1124,21 @@ class Termisu::Terminal < Termisu::Renderer
   end
 
   private def set_focus_tracking(enabled : Bool) : Nil
-    return if focus_tracking? == enabled
+    previous = focus_tracking?
+    return if previous == enabled && !@focus_state_uncertain
 
-    # Arm parsing before the terminal can respond; retain ownership until reset flushes.
-    @focus_tracking.set(true) if enabled
-    write(enabled ? "\e[?1004h" : "\e[?1004l")
-    flush
-    @focus_tracking.set(false) unless enabled
+    # A failed write or flush may still reach the terminal. Retry even on close.
+    @focus_state_uncertain = true
+    @focus_tracking.set(true) if enabled # Arm parsing before the terminal can respond.
+    begin
+      write(enabled ? "\e[?1004h" : "\e[?1004l")
+      flush
+    rescue error
+      @focus_tracking.set(previous)
+      raise error
+    end
+    @focus_tracking.set(enabled)
+    @focus_state_uncertain = false
   end
 
   private def apply_terminal_state

@@ -12,6 +12,18 @@ private class FailingAlternateScreenTerminal < CaptureTerminal
   end
 end
 
+private class FailingFocusTerminal < FailingAlternateScreenTerminal
+  property? fail_focus_write = false
+
+  def write(data : String)
+    if @fail_focus_write && data == "\e[?1004h"
+      @fail_focus_write = false
+      raise IO::Error.new("focus write failed")
+    end
+    super
+  end
+end
+
 private class FailingExitFlushTerminal < Termisu::Terminal
   property? fail_next_flush = false
   getter writes = [] of String
@@ -1173,6 +1185,41 @@ describe Termisu::Terminal do
     end
 
     describe "focus tracking" do
+      it "retries an enable after a failed write" do
+        terminal = FailingFocusTerminal.new
+        terminal.fail_focus_write = true
+        expect_raises(IO::Error, "focus write failed") { terminal.enable_focus_tracking }
+        terminal.focus_tracking?.should be_false
+        terminal.enable_focus_tracking
+        terminal.output.should eq("\e[?1004h")
+        terminal.focus_tracking?.should be_true
+      ensure
+        terminal.try &.close
+      end
+
+      it "resets a possibly delivered enable on close after a flush failure" do
+        terminal = FailingAlternateScreenTerminal.new
+        terminal.fail_next_flush = true
+        expect_raises(IO::Error) { terminal.enable_focus_tracking }
+        terminal.focus_tracking?.should be_false
+        terminal.close
+        terminal.writes.first(2).should eq(["\e[?1004h", "\e[?1004l"])
+      ensure
+        terminal.try &.close
+      end
+
+      it "reasserts focus when flushing the suspension fails" do
+        terminal = FailingAlternateScreenTerminal.new
+        terminal.enable_focus_tracking
+        terminal.clear_captured
+        terminal.fail_next_flush = true
+        expect_raises(IO::Error) { terminal.with_cooked_mode { fail "unexpected handoff" } }
+        terminal.writes.select(&.includes?("1004")).should eq(["\e[?1004l", "\e[?1004h"])
+        terminal.focus_tracking?.should be_true
+      ensure
+        terminal.try &.close
+      end
+
       it "only resets owned reports on close, independently of mouse tracking" do
         terminal = FailingExitFlushTerminal.new
         terminal.disable_focus_tracking
