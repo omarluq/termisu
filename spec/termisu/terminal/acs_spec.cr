@@ -86,6 +86,25 @@ describe Termisu::ACS do
     end
   end
 
+  it "repeats enacs when a direct buffer render or sync fails before delivery" do
+    caps = {"acsc" => "qq", "enacs" => "\e)0", "smacs" => "\x0e", "rmacs" => "\x0f"}
+    with_mock_terminfo_database("zterm-acs", create_sparse_terminfo_data(caps)) do
+      [false, true].each do |sync|
+        renderer = ACSCapture.new(sync_updates: false)
+        renderer.acs = true
+        buffer = Termisu::Buffer.new(1, 1)
+        buffer.set_cell(0, 0, '─')
+        renderer.fail_batch = true
+        expect_raises(IO::Error, "partial batch") do
+          sync ? buffer.sync_to(renderer) : buffer.render_to(renderer)
+        end
+        renderer.fail_batch = false
+        buffer.render_to(renderer)
+        renderer.batches.last.should eq({"\e)0\x0eq\x0f", 1})
+      end
+    end
+  end
+
   it "restores text mode before retrying a partial write even after disabling ACS" do
     with_mock_terminfo_database("zterm-acs", create_sparse_terminfo_data(acs_caps)) do
       terminal = ACSCapture.new(sync_updates: false)

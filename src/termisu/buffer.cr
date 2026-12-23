@@ -278,6 +278,7 @@ class Termisu::Buffer
     # retryable. Front keys are also staged per batch below, but a final flush
     # failure must invalidate batches whose writes had already returned.
     invalidate
+    renderer.acs_encoder.try(&.reset)
     raise error
   end
 
@@ -302,6 +303,7 @@ class Termisu::Buffer
     renderer.flush if auto_flush
   rescue error
     invalidate
+    renderer.acs_encoder.try(&.reset)
     raise error
   end
 
