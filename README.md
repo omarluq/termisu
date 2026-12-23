@@ -469,7 +469,7 @@ opt in to `:single`, `:double`, `:curly`, `:dotted` or `:dashed` and independent
 
 ```crystal
 termisu.extended_underlines = true
-termisu.set_cell(0, 0, '!', underline_style: :curly, underline_color: Termisu::Color.red)
+termisu.set_cell(0, 0, '!', underline_style: Termisu::UnderlineStyle::Curly, underline_color: Termisu::Color.red)
 ```
 
 A non-default color alone implies single underline and follows `color_depth`.
