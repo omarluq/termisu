@@ -105,6 +105,23 @@ describe Termisu::ACS do
     end
   end
 
+  it "flushes a pending charset exit before handing control to cooked mode" do
+    with_mock_terminfo_database("zterm-acs", create_sparse_terminfo_data(acs_caps)) do
+      terminal = ACSCapture.new(sync_updates: false)
+      terminal.acs = true
+      terminal.set_cell(0, 0, '─')
+      terminal.fail_batch = true
+      expect_raises(IO::Error, "partial batch") { terminal.render }
+      terminal.fail_batch = false
+      terminal.acs = false
+      terminal.clear_captured
+      terminal.with_mode(Termisu::Terminal::Mode.cooked, preserve_screen: true) do
+        terminal.writes.first.should eq("\e(B")
+        terminal.captured_flush_count.should be > 0
+      end
+    end
+  end
+
   it "restores text mode before retrying a partial write even after disabling ACS" do
     with_mock_terminfo_database("zterm-acs", create_sparse_terminfo_data(acs_caps)) do
       terminal = ACSCapture.new(sync_updates: false)
