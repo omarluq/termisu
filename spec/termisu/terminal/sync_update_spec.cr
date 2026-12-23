@@ -234,6 +234,28 @@ private class SyncFaultTerminal < CaptureTerminal
 end
 
 describe "Synchronized Update Emission" do
+  it "recovers a failed ACS write before raw strings or bytes, retrying a failed exit" do
+    backend = DirectFailureBackend.new
+    caps = {"acsc" => "qq", "smacs" => "\e(0", "rmacs" => "\e(B"}
+    with_mock_terminfo_database("zterm-acs", create_sparse_terminfo_data(caps)) do
+      terminal = Termisu::Terminal.new(backend: backend, sync_updates: false)
+      {"quit", "quit".to_slice}.each do |text|
+        terminal.acs = true
+        backend.failure = DirectFailureBackend::Failure::Write
+        expect_raises(Exception, "injected direct write failure") { terminal.write("\e(0q") }
+        terminal.acs = false
+        backend.failure = DirectFailureBackend::Failure::Write
+        expect_raises(Exception, "injected direct write failure") { terminal.write(text) }
+        backend.events.clear
+        terminal.write(text)
+        terminal.write(text)
+        backend.events.should eq(["\e(B", "<flush>", "quit", "quit"])
+      end
+    ensure
+      terminal.try &.close
+    end
+  end
+
   describe "clean frame fast path" do
     {false, true}.each do |sync_updates|
       suffix = sync_updates ? "with synchronized updates" : "without synchronized updates"

@@ -597,6 +597,7 @@ class Termisu::Terminal < Termisu::Renderer
   def with_mode(mode : Terminal::Mode, preserve_screen : Bool = false, &)
     @mode_scope_gate.synchronize do
       raise IO::Error.new("Terminal is closed") if @terminal_closed.get
+      recover_acs
 
       lifecycle_log { Log.debug { "Entering with_mode: #{mode}, preserve_screen: #{preserve_screen}" } }
       user_interactive = mode.canonical? || mode.echo?
@@ -783,9 +784,13 @@ class Termisu::Terminal < Termisu::Renderer
   # A failed batch or flush may have delivered smacs without rmacs.
   private def recover_acs : Nil
     return unless sequence = @pending_acs_exit
+    # Both write overloads check for recovery, so disarm before writing the exit.
+    @pending_acs_exit = nil
     write(sequence)
     flush
-    @pending_acs_exit = nil
+  rescue error
+    @pending_acs_exit = sequence
+    raise error
   end
 
   # Sets a cell at the specified position in the buffer.
