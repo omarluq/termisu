@@ -64,6 +64,21 @@ describe Termisu::ColorDepth do
     terminal.try &.close
   end
 
+  it "preserves ANSI-256 default resets at an ANSI-8 ceiling" do
+    terminal = CaptureTerminal.new
+    terminal.color_depth = :ansi8
+    terminal.reset_attributes
+    terminal.clear_captured
+    default = Termisu::Color.ansi256(-1)
+    none = Termisu::Attribute::None
+    terminal.apply_sgr(default, default, none, nil, nil, none)
+    terminal.foreground = default
+    terminal.background = default
+    terminal.output.should eq("\e[39;49m")
+  ensure
+    terminal.try &.close
+  end
+
   it "repaints unchanged cells at the new ceiling without losing logical colors" do
     terminal = CaptureTerminal.new(sync_updates: false)
     orange = Termisu::Color.rgb(255, 128, 0)

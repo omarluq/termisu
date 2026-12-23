@@ -188,7 +188,7 @@ class Termisu::Terminal < Termisu::Renderer
   end
 
   private def output_color(color : Color) : Color
-    return color if @color_depth.rgb? || color.mode.ansi8?
+    return color if @color_depth.rgb? || color.mode.ansi8? || color.default?
     @color_depth.ansi8? ? color.to_ansi8 : color.to_ansi256
   end
 
