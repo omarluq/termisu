@@ -1185,6 +1185,49 @@ describe Termisu::Terminal do
     end
 
     describe "focus tracking" do
+      it "restores focus even if returning to the alternate screen fails" do
+        terminal = FailingAlternateScreenTerminal.new
+        terminal.enter_alternate_screen
+        terminal.enable_focus_tracking
+        terminal.clear_captured
+        expect_raises(IO::Error, "alternate screen flush failed") do
+          terminal.with_cooked_mode { terminal.fail_next_flush = true }
+        end
+        terminal.focus_tracking?.should be_true
+        terminal.writes.select(&.includes?("1004")).should eq(["\e[?1004l", "\e[?1004h"])
+      ensure
+        terminal.try &.close
+      end
+
+      it "preserves the first error if focus restoration also fails" do
+        terminal = FailingFocusTerminal.new
+        terminal.enter_alternate_screen
+        terminal.enable_focus_tracking
+        expect_raises(IO::Error, "alternate screen flush failed") do
+          terminal.with_cooked_mode do
+            terminal.fail_next_flush = true
+            terminal.fail_focus_write = true
+          end
+        end
+        terminal.fail_focus_write?.should be_false
+      ensure
+        terminal.try &.close
+      end
+
+      it "preserves a block exception when focus restoration fails" do
+        terminal = FailingFocusTerminal.new
+        terminal.enable_focus_tracking
+        expect_raises(ArgumentError, "block failed") do
+          terminal.with_cooked_mode do
+            terminal.fail_focus_write = true
+            raise ArgumentError.new("block failed")
+          end
+        end
+        terminal.fail_focus_write?.should be_false
+      ensure
+        terminal.try &.close
+      end
+
       it "retries an enable after a failed write" do
         terminal = FailingFocusTerminal.new
         terminal.fail_focus_write = true
