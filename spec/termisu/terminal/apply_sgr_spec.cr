@@ -213,6 +213,19 @@ end
 # spec/termisu/renderer_spec.cr; this suite pins Terminal's guard that
 # routes non-standard terminfo through it.
 describe "Terminal#apply_sgr (non-standard terminfo fallback)" do
+  it "applies the output ceiling through the decomposed path" do
+    terminal = CaptureTerminal.new(terminfo: NonStandardAttrsTerminfo.new)
+    terminal.color_depth = :ansi8
+    terminal.reset_attributes
+    terminal.clear_captured
+    orange = Termisu::Color.rgb(255, 128, 0)
+    none = Termisu::Attribute::None
+    terminal.apply_sgr(orange, Termisu::Color.default, none, nil, nil, none)
+    terminal.output.should eq("\e[33m\e[49m")
+  ensure
+    terminal.try &.close
+  end
+
   it "reapplies buffered attributes after a direct reset" do
     terminfo = NonStandardAttrsTerminfo.new
     terminal = CaptureTerminal.new(sync_updates: false, terminfo: terminfo)

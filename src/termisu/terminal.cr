@@ -176,6 +176,22 @@ class Termisu::Terminal < Termisu::Renderer
     @established_cursor = nil
   end
 
+  # The effective output ceiling; RGB preserves the requested color modes.
+  getter color_depth : ColorDepth = ColorDepth::RGB
+
+  def color_depth=(depth : ColorDepth) : Nil
+    resolved = depth.auto? ? ColorDepth.detect : depth
+    return if resolved == @color_depth
+
+    @color_depth = resolved
+    invalidate_physical_render_state
+  end
+
+  private def output_color(color : Color) : Color
+    return color if @color_depth.rgb? || color.mode.ansi8?
+    @color_depth.ansi8? ? color.to_ansi8 : color.to_ansi256
+  end
+
   # Precomputed SGR color sequences, indexed by color index.
   # Entries MUST remain byte-identical to the former string interpolations.
   # Indices are provably in range: color.default? is handled before the
@@ -202,6 +218,7 @@ class Termisu::Terminal < Termisu::Renderer
   # repeatedly with the same color.
   def foreground=(color : Color)
     ensure_style_state
+    color = output_color(color)
     return if @cached_fg == color
     @cached_fg = color
 
@@ -225,6 +242,7 @@ class Termisu::Terminal < Termisu::Renderer
   # repeatedly with the same color.
   def background=(color : Color)
     ensure_style_state
+    color = output_color(color)
     return if @cached_bg == color
     @cached_bg = color
 
@@ -301,6 +319,8 @@ class Termisu::Terminal < Termisu::Renderer
     cached_attr = @cached_attr
     removed = cached_attr & ~attr
     added = attr & ~cached_attr
+    fg = output_color(fg)
+    bg = output_color(bg)
     fg_changed = @cached_fg != fg
     bg_changed = @cached_bg != bg
     # Explicit None comparisons: the flags-generated `none?` predicate is
