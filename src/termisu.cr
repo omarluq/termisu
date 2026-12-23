@@ -106,6 +106,7 @@ class Termisu
                  Reader.new(terminal.infd)
                {% end %}
       input_parser = Input::Parser.new(reader)
+      input_parser.focus_tracking_enabled = ->terminal.focus_tracking?
 
       lifecycle_log { Log.debug { "Terminal size: #{terminal.size}" } }
 
@@ -1096,6 +1097,9 @@ class Termisu
   # end
   # ```
   delegate enable_bracketed_paste, disable_bracketed_paste, bracketed_paste?, to: @terminal
+
+  # Opt in to Event::Focus reports. Raw input leases still receive unparsed bytes.
+  delegate enable_focus_tracking, disable_focus_tracking, focus_tracking?, to: @terminal
 
   # The title assigned to the Terminal's window
   delegate title, :title=, to: @terminal

@@ -43,6 +43,7 @@ alias Termisu::Event::Any = Termisu::Event::Key |
                             Termisu::Event::Resize |
                             Termisu::Event::Tick |
                             Termisu::Event::ModeChange |
+                            Termisu::Event::Focus |
                             Termisu::Event::Preedit
 
 # Preedit text from the input method during composition (e.g. partial Hangul

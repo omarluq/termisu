@@ -1167,6 +1167,52 @@ describe Termisu::Terminal do
       end
     end
 
+    describe "focus tracking" do
+      it "only resets owned reports on close, independently of mouse tracking" do
+        terminal = FailingExitFlushTerminal.new
+        terminal.disable_focus_tracking
+        terminal.writes.should be_empty
+        2.times { terminal.enable_focus_tracking }
+        terminal.mouse_enabled?.should be_false
+        2.times { terminal.close }
+        terminal.writes.select(&.includes?("1004")).should eq(["\e[?1004h", "\e[?1004l"])
+        terminal.focus_tracking?.should be_false
+        expect_raises(IO::Error) { terminal.enable_focus_tracking }
+      ensure
+        terminal.try &.close
+      end
+
+      it "suspends once across nested scopes and restores on exceptions" do
+        terminal = CaptureTerminal.new
+        terminal.enable_focus_tracking
+        terminal.clear_captured
+        expect_raises(Exception, "interrupted") do
+          terminal.with_cooked_mode do
+            terminal.focus_tracking?.should be_false
+            terminal.output.should contain("\e[?1004l")
+            terminal.with_cbreak_mode { terminal.focus_tracking?.should be_false }
+            terminal.output.should_not contain("\e[?1004h")
+            raise "interrupted"
+          end
+        end
+        terminal.focus_tracking?.should be_true
+        terminal.writes.select(&.includes?("1004")).should eq(["\e[?1004l", "\e[?1004h"])
+      ensure
+        terminal.try &.close
+      end
+
+      it "leaves unowned tracking alone and undoes a scope-local enable" do
+        terminal = CaptureTerminal.new
+        terminal.with_cooked_mode { }
+        terminal.output.should_not contain("1004")
+        terminal.with_cooked_mode { terminal.enable_focus_tracking }
+        terminal.focus_tracking?.should be_false
+        terminal.writes.select(&.includes?("1004")).should eq(["\e[?1004h", "\e[?1004l"])
+      ensure
+        terminal.try &.close
+      end
+    end
+
     describe "bracketed paste state" do
       it "enables bracketed paste once and flushes once" do
         terminal = CaptureTerminal.new

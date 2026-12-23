@@ -186,6 +186,50 @@ private class ParserClockProbe < Termisu::Input::Parser
 end
 
 describe Termisu::Input::Parser do
+  describe "focus reports" do
+    it "requires opt-in and recognizes only bare CSI I and O" do
+      reader = ParserCountingReader.new("\e[I\e[O\e[I\e[O\e[1I\e[;O\eOP\e[A".to_slice)
+      parser = Termisu::Input::Parser.new(reader)
+      2.times { parser.poll_event(0).as(Termisu::Event::Key).key.unknown?.should be_true }
+      parser.focus_tracking_enabled = -> { true }
+      parser.poll_event(0).as(Termisu::Event::Focus).focused?.should be_true
+      parser.poll_event(0).as(Termisu::Event::Focus).focused?.should be_false
+      2.times { parser.poll_event(0).as(Termisu::Event::Key).key.unknown?.should be_true }
+      parser.poll_event(0).as(Termisu::Event::Key).key.should eq(Termisu::Input::Key::F1)
+      parser.poll_event(0).as(Termisu::Event::Key).key.up?.should be_true
+    end
+
+    it "retains fragments for event ownership only until the escape deadline" do
+      reader = ParserCountingReader.new("\e".to_slice)
+      parser = ParserClockProbe.new(reader, monotonic_now)
+      parser.focus_tracking_enabled = -> { true }
+      parser.poll_ready_event.should be_nil
+      parser.prepare_raw_handoff.should be_false
+      reader.append("[".to_slice)
+      parser.poll_ready_event.should be_nil
+      parser.prepare_raw_handoff.should be_false
+      reader.append("O\e[".to_slice)
+      parser.poll_ready_event.as(Termisu::Event::Focus).focused?.should be_false
+      parser.prepare_raw_handoff.should be_true
+      parser.poll_ready_event.should be_nil
+      parser.advance(51.milliseconds)
+      reader.append("I".to_slice)
+      parser.poll_ready_event.as(Termisu::Event::Key).key.unknown?.should be_true
+      parser.poll_ready_event.as(Termisu::Event::Key).char.should eq('I')
+    end
+
+    it "keeps focus reports literal inside bracketed paste" do
+      reader = ParserCountingReader.new("\e[200~\e[I\e[O\e[201~\e[I".to_slice)
+      parser = Termisu::Input::Parser.new(reader)
+      parser.focus_tracking_enabled = -> { true }
+      parser.poll_ready_event.as(Termisu::Event::Key).key.paste_start?.should be_true
+      keys = Array.new(6) { parser.poll_ready_event.as(Termisu::Event::Key).key }
+      keys.map(&.to_s).should eq(%w(Escape LeftBracket UpperI Escape LeftBracket UpperO))
+      parser.poll_ready_event.as(Termisu::Event::Key).key.paste_end?.should be_true
+      parser.poll_ready_event.as(Termisu::Event::Focus).focused?.should be_true
+    end
+  end
+
   # A wait is rounded up so a live deadline never truncates to a 0ms spin, but a
   # whole number is already the answer — inflating it would overshoot the budget
   # the caller asked for on every ordinary poll.

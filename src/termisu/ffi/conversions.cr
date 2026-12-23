@@ -87,6 +87,9 @@ module Termisu::FFI::Conversions
       write_mode_change_event(event, out_event)
     when Event::Preedit
       write_preedit_event(event, out_event)
+    when Event::Focus
+      # ABI 2 has no focus opt-in. Preserve the legacy CSI I/O result.
+      write_key_event(Event::Key.new(Input::Key::Unknown), out_event)
     else
       write_blank_event(out_event)
     end
