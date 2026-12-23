@@ -1015,6 +1015,12 @@ describe Termisu do
 
       writer.set_cell(4, y, grapheme: "e\u0301").should be_true
       terminal.get_cell(4, y).should eq(Termisu::Cell.new("e\u0301"))
+
+      writer.set_cell(5, y, '!', underline_style: :curly, underline_color: Termisu::Color.red).should be_true
+      writer.set_cell(6, y, grapheme: "!", underline_style: :curly, underline_color: Termisu::Color.red).should be_true
+      expected = Termisu::Cell.new("!", underline_style: :curly, underline_color: Termisu::Color.red)
+      terminal.get_cell(5, y).should eq(expected)
+      terminal.get_cell(6, y).should eq(expected)
     end
   ensure
     termisu.try &.close

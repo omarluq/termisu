@@ -269,6 +269,8 @@ class Termisu
   # - fg: Foreground color (default: white)
   # - bg: Background color (default: default terminal color)
   # - attr: Text attributes (default: None)
+  # - underline_style: Underline variant, e.g. `:curly` (implies Underline)
+  # - underline_color: Independent color (defaults to following the foreground)
   #
   # Returns false if the input is invalid for display or does not fit at (x, y).
   #
@@ -279,7 +281,10 @@ class Termisu
   # termisu.set_cell(12, 5, ch: '!')
   # termisu.render # Apply changes
   # ```
-  delegate set_cell, to: @terminal
+  # Keep this keyword typed so symbol literals autocast before forwarding.
+  def set_cell(*args, underline_style : UnderlineStyle = UnderlineStyle::None, **options) : Bool
+    @terminal.set_cell(*args, **options, underline_style: underline_style)
+  end
 
   # Prefer terminal line graphics for supported single-line box glyphs (default: false).
   delegate acs?, :acs=, to: @terminal
