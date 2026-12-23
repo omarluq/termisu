@@ -109,6 +109,12 @@ termisu.render                # Apply changes (diff-based)
 termisu.sync                  # Force full redraw
 ```
 
+Box drawing defaults to Unicode. On a terminal that supports DEC line graphics,
+set `termisu.acs = true` before rendering ordinary cells such as
+`termisu.set_cell(0, 0, '┌')`. This affects single-line `┌┐└┘─│├┤┬┴┼` only.
+Missing or unsafe mappings fall back to Unicode; cells keep their original text
+and width. Leave ACS off if your UTF-8 terminal ignores charset switches.
+
 ### Cursor
 
 ```crystal

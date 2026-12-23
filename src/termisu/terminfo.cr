@@ -194,6 +194,10 @@ class Termisu::Terminfo
            Parser.parse(data, required)
     # Modern terminals need no delays. Strip them once, before caching or substituting parameters.
     caps.transform_values! { |value| strip_padding(value) }
+    # Parse separately so a bad ACS offset cannot discard unrelated capabilities.
+    if acs = Parser.parse?(data, %w(acsc smacs rmacs enacs))
+      acs.each { |name, value| caps[name] = name == "acsc" ? value : strip_padding(value) }
+    end
     # Status lines may address a physical row. Only OSC 0 and 2 set the window title.
     unless {"\e]0;", "\e]2;"}.includes?(caps["tsl"]?) && {"\a", "\e\\"}.includes?(caps["fsl"]?)
       caps.delete("tsl")
@@ -265,6 +269,10 @@ class Termisu::Terminfo
   # Retrieves a capability value by name.
   private def get_cap(name : String) : String
     @caps.fetch(name, "")
+  end
+
+  def build_acs : ACS?
+    ACS.build(@caps)
   end
 
   # --- Screen Control Sequences ---
