@@ -234,6 +234,13 @@ class Termisu
   # to prevent screen tearing. Enabled by default.
   delegate sync_updates?, to: @terminal
 
+  # Resolved output ceiling. Assign :auto to detect it from TERM and COLORTERM.
+  delegate color_depth, to: @terminal
+
+  def color_depth=(depth : ColorDepth) : Nil
+    @terminal.color_depth = depth
+  end
+
   # Sets whether synchronized updates are enabled.
   #
   # Can be toggled at runtime. Set to false for debugging or

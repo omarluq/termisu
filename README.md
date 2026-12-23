@@ -412,6 +412,15 @@ color.to_ansi256                         # Convert to 256
 color.to_ansi8                           # Convert to 8
 ```
 
+By default, Termisu sends colors as requested. Set `termisu.color_depth = :auto`
+to sample `TERM` and `COLORTERM` at assignment, or force `:ansi8`, `:ansi256`,
+or `:rgb`. Read `termisu.color_depth` for the resolved ceiling. Changing it
+repaints on the next render without changing stored cells or default colors.
+
+Detection uses direct-color TERM suffixes or `COLORTERM=truecolor`/`24bit`,
+then `256color`, otherwise ANSI-8. `screen`/`tmux` TERM names ignore inherited
+COLORTERM; `linux` and `dumb` use ANSI-8. No terminal queries are sent.
+
 ### Attributes
 
 ```crystal
