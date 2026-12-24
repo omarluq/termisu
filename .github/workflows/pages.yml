@@ -13,6 +13,7 @@ on:
   workflow_dispatch:
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -28,6 +29,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -40,8 +43,24 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          # Upload generated docs directory
+          name: ${{ env.PAGES_ARTIFACT }}
           path: 'docs'
+      - name: Wait for the Pages artifact to appear
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$PAGES_ARTIFACT"
+          for delay in 0 1 2 4 8 16; do
+            sleep "$delay"
+            count=$(gh api "$endpoint" --jq '.total_count') || continue
+            [[ $count == 1 ]] && exit 0
+            [[ $count == 0 ]] || break
+          done
+          echo "::error::Expected one $PAGES_ARTIFACT artifact, found ${count:-unknown}"
+          exit 1
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
