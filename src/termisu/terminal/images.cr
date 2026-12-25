@@ -97,13 +97,19 @@ class Termisu::Terminal
     raise error
   end
 
+  # Neither graphics controls nor overlay rows track the physical cursor.
+  private def position_image(x : Int32, y : Int32) : Nil
+    @cursor.x, @cursor.y = -1, -1
+    move_cursor(x, y)
+  end
+
   private def draw_image(images, visible, slot, placement) : Nil
     columns = Math.min(placement.columns, @buffer.width - placement.x)
     rows = Math.min(placement.rows, @buffer.height - placement.y)
     return if columns <= 0 || rows <= 0
 
     image = placement.image
-    write_cup_direct(placement.x, placement.y)
+    position_image(placement.x, placement.y)
     if placement.protocol.kitty?
       images.owned << slot
       visible << slot
@@ -117,7 +123,7 @@ class Termisu::Terminal
     else
       row = 0
       image.each_text_row(placement.columns, placement.rows) do |line|
-        write_cup_direct(placement.x, placement.y + row) unless row.zero?
+        position_image(placement.x, placement.y + row) unless row.zero?
         write(line.to_slice[0, Math.min(line.bytesize, columns)])
         row += 1
         break if row == rows
