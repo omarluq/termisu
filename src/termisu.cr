@@ -292,6 +292,22 @@ class Termisu
   # Raises ArgumentError for reversed or out-of-bounds rows.
   delegate scroll_rows, to: @terminal
 
+  # Retain a viewport overlay. See `Terminal#place_image` for limits and geometry.
+  # ```
+  # ui.place_image(0, image, x: 2, y: 1, columns: 10, rows: 4)
+  # ui.render
+  # ui.delete_image(0)
+  # ui.render
+  # ```
+  def place_image(slot : Int32, image : Graphics::Image, *, x : Int32, y : Int32,
+                  columns : Int32, rows : Int32, protocol : Graphics::Protocol? = nil,
+                  cell_pixels : Tuple(Int32, Int32)? = nil) : Nil
+    @terminal.place_image(slot, image, x: x, y: y, columns: columns, rows: rows,
+      protocol: protocol, cell_pixels: cell_pixels)
+  end
+
+  delegate delete_image, to: @terminal
+
   # Prefer terminal line graphics for supported single-line box glyphs (default: false).
   delegate acs?, :acs=, to: @terminal
 
