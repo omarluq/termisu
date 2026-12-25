@@ -1,7 +1,7 @@
                                      ╔════════════════════════╗
                                      ║    TERMISU SHOWCASE    ║
                                      ╚════════════════════════╝
-                             Pure Crystal Terminal UI Library | 100x50
+                   Pure Crystal Terminal UI Library | 100x50 | Termisu on GitHub
 
                   ANSI-8 Colors:
                      Blk     Red     Grn     Yel     Blu     Mag     Cyn     Wht
@@ -11,7 +11,7 @@
 
                   Text Attributes:
                   Normal  Bold  Underline  Reverse  Dim  Italic  Strike
-
+                  Double   Curly   Dotted   Dashed
                   Combined: Bold+Underline   Dim+Italic
 
                   ANSI-256 Palette:
@@ -20,7 +20,7 @@
 
                   ████████████████████████████████████████████████
 
-                  RGB TrueColor (16.7M colors):
+                  RGB TrueColor (16.7M colors):   [C] Fixed: RGB
                   ████████████████████████████████████████████████████████████████
                   ████████████████████████████████████████████████████████████████
                   ████████████████████████████████████████████████████████████████
@@ -38,16 +38,16 @@
                   Background Colors:
                   Text on colored backgrounds
 
-                    Running...
 
 
 
 
 
+                    Running...  Focus: waiting
 
 
 
-                       Press 'q' to quit | Press any key to see it displayed
+                  Press 'q' to quit | B: Unicode | C: color | Type or switch windows
 
 # styles
 r0 c37-62 "╔════════════════════════╗" fg=ansi8(6) bg=default attr=Bold
@@ -56,13 +56,15 @@ r1 c42-48 "TERMISU" fg=ansi8(6) bg=default attr=Bold
 r1 c50-57 "SHOWCASE" fg=ansi8(6) bg=default attr=Bold
 r1 c62 "║" fg=ansi8(6) bg=default attr=Bold
 r2 c37-62 "╚════════════════════════╝" fg=ansi8(6) bg=default attr=Bold
-r3 c29-32 "Pure" fg=ansi256(245) bg=default attr=None
-r3 c34-40 "Crystal" fg=ansi256(245) bg=default attr=None
-r3 c42-49 "Terminal" fg=ansi256(245) bg=default attr=None
-r3 c51-52 "UI" fg=ansi256(245) bg=default attr=None
-r3 c54-60 "Library" fg=ansi256(245) bg=default attr=None
-r3 c62 "|" fg=ansi256(245) bg=default attr=None
-r3 c64-69 "100x50" fg=ansi256(245) bg=default attr=None
+r3 c19-22 "Pure" fg=ansi256(245) bg=default attr=None
+r3 c24-30 "Crystal" fg=ansi256(245) bg=default attr=None
+r3 c32-39 "Terminal" fg=ansi256(245) bg=default attr=None
+r3 c41-42 "UI" fg=ansi256(245) bg=default attr=None
+r3 c44-50 "Library" fg=ansi256(245) bg=default attr=None
+r3 c52 "|" fg=ansi256(245) bg=default attr=None
+r3 c54-59 "100x50" fg=ansi256(245) bg=default attr=None
+r3 c61 "|" fg=ansi256(245) bg=default attr=None
+r3 c63-79 "Termisu on GitHub" fg=ansi8(6) bg=default attr=Underline
 r5 c18-23 "ANSI-8" fg=ansi8(3) bg=default attr=None
 r5 c25-31 "Colors:" fg=ansi8(3) bg=default attr=None
 r6 c18-19 "  " fg=ansi8(7) bg=ansi8(0) attr=None
@@ -106,6 +108,10 @@ r12 c43-49 "Reverse" fg=ansi8(7) bg=default attr=Reverse
 r12 c52-54 "Dim" fg=ansi8(7) bg=default attr=Dim
 r12 c57-62 "Italic" fg=ansi8(7) bg=default attr=Cursive
 r12 c65-70 "Strike" fg=ansi8(7) bg=default attr=Strikethrough
+r13 c18-23 "Double" fg=ansi8(7) bg=default attr=Underline underline_style=Double underline_color=ansi256(45)
+r13 c27-31 "Curly" fg=ansi8(7) bg=default attr=Underline underline_style=Curly underline_color=ansi256(85)
+r13 c35-40 "Dotted" fg=ansi8(7) bg=default attr=Underline underline_style=Dotted underline_color=ansi256(125)
+r13 c44-49 "Dashed" fg=ansi8(7) bg=default attr=Underline underline_style=Dashed underline_color=ansi256(165)
 r14 c18-26 "Combined:" fg=ansi8(3) bg=default attr=None
 r14 c28-41 "Bold+Underline" fg=ansi8(2) bg=default attr=Bold|Underline
 r14 c45-54 "Dim+Italic" fg=ansi8(6) bg=default attr=Dim|Cursive
@@ -227,6 +233,9 @@ r22 c18-20 "RGB" fg=ansi8(3) bg=default attr=None
 r22 c22-30 "TrueColor" fg=ansi8(3) bg=default attr=None
 r22 c32-37 "(16.7M" fg=ansi8(3) bg=default attr=None
 r22 c39-46 "colors):" fg=ansi8(3) bg=default attr=None
+r22 c50-52 "[C]" fg=ansi8(3) bg=default attr=None
+r22 c54-59 "Fixed:" fg=ansi8(3) bg=default attr=None
+r22 c61-63 "RGB" fg=ansi8(3) bg=default attr=None
 r23 c18 "█" fg=rgb(255,0,0) bg=default attr=None
 r23 c19 "█" fg=rgb(255,23,0) bg=default attr=None
 r23 c20 "█" fg=rgb(255,47,0) bg=default attr=None
@@ -660,16 +669,21 @@ r38 c41 "u" fg=ansi8(7) bg=ansi256(177) attr=None
 r38 c42 "n" fg=ansi8(7) bg=ansi256(184) attr=None
 r38 c43 "d" fg=ansi8(7) bg=ansi256(191) attr=None
 r38 c44 "s" fg=ansi8(7) bg=ansi256(198) attr=None
-r40 c20-29 "Running..." fg=ansi8(2) bg=default attr=None
-r49 c23-27 "Press" fg=ansi256(245) bg=default attr=None
-r49 c29-31 "'q'" fg=ansi256(245) bg=default attr=None
-r49 c33-34 "to" fg=ansi256(245) bg=default attr=None
-r49 c36-39 "quit" fg=ansi256(245) bg=default attr=None
-r49 c41 "|" fg=ansi256(245) bg=default attr=None
-r49 c43-47 "Press" fg=ansi256(245) bg=default attr=None
-r49 c49-51 "any" fg=ansi256(245) bg=default attr=None
-r49 c53-55 "key" fg=ansi256(245) bg=default attr=None
-r49 c57-58 "to" fg=ansi256(245) bg=default attr=None
-r49 c60-62 "see" fg=ansi256(245) bg=default attr=None
-r49 c64-65 "it" fg=ansi256(245) bg=default attr=None
-r49 c67-75 "displayed" fg=ansi256(245) bg=default attr=None
+r45 c20-29 "Running..." fg=ansi8(2) bg=default attr=None
+r45 c32-37 "Focus:" fg=ansi8(2) bg=default attr=None
+r45 c39-45 "waiting" fg=ansi8(2) bg=default attr=None
+r49 c18-22 "Press" fg=ansi256(245) bg=default attr=None
+r49 c24-26 "'q'" fg=ansi256(245) bg=default attr=None
+r49 c28-29 "to" fg=ansi256(245) bg=default attr=None
+r49 c31-34 "quit" fg=ansi256(245) bg=default attr=None
+r49 c36 "|" fg=ansi256(245) bg=default attr=None
+r49 c38-39 "B:" fg=ansi256(245) bg=default attr=None
+r49 c41-47 "Unicode" fg=ansi256(245) bg=default attr=None
+r49 c49 "|" fg=ansi256(245) bg=default attr=None
+r49 c51-52 "C:" fg=ansi256(245) bg=default attr=None
+r49 c54-58 "color" fg=ansi256(245) bg=default attr=None
+r49 c60 "|" fg=ansi256(245) bg=default attr=None
+r49 c62-65 "Type" fg=ansi256(245) bg=default attr=None
+r49 c67-68 "or" fg=ansi256(245) bg=default attr=None
+r49 c70-75 "switch" fg=ansi256(245) bg=default attr=None
+r49 c77-83 "windows" fg=ansi256(245) bg=default attr=None

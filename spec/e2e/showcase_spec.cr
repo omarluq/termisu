@@ -1,9 +1,6 @@
 require "./e2e_helper"
 
 # Port of e2e/tests/showcase.test.ts — drives bin/showcase.
-# Note: no full-screen snapshot here — the showcase has a live spinner + frame
-# counter, so a deterministic snapshot isn't meaningful (the colors suite covers
-# the snapshot path against a static screen).
 private def with_showcase(&)
   requires_binary "bin/showcase"
   Termisu::Testing.terminal("bin/showcase", cols: 100, rows: 50) do |term|
@@ -132,6 +129,36 @@ describe "Showcase application (e2e)" do
       end
     end
 
+    it "keeps the controls and event log visible after resizing" do
+      with_showcase do |term|
+        term.resize(80, 24)
+        term.get_by_text(/80x24/).should be_true
+        term.write("12345")
+        term.get_by_text("Key: '5'").should be_true
+        term.get_by_text("Termisu on GitHub").should be_true
+        term.get_by_text("Press 'q' to quit").should be_true
+      end
+    end
+
+    it "shows rendering controls and focus reports alongside the palette" do
+      with_showcase do |term|
+        term.get_by_text("Termisu on GitHub").should be_true
+        term.get_by_text(/Double +Curly +Dotted +Dashed/).should be_true
+        term.write("c")
+        term.get_by_text("[C] Auto:").should be_true
+        term.write("b")
+        term.get_by_text("ACS on").should be_true
+        term.write("\e[O")
+        term.get_by_text("Focus lost").should be_true
+        term.write("\e[I")
+        term.get_by_text("Focus gained").should be_true
+        term.get_by_text("Focus: gained").should be_true
+        term.write("bc")
+        term.get_by_text("[C] Fixed: RGB").should be_true
+        term.get_by_text(/╔.*═.*╗/).should be_true
+        term.get_by_text("ANSI-8 Colors:").should be_true
+      end
+    end
     it "echoes a key press with byte and hex" do
       with_showcase do |term|
         term.write("a")

@@ -1,48 +1,30 @@
 require "../src/termisu"
 
 # Interactive showcase demonstrating all Termisu features.
-# Press 'q' to quit, any other key to see it displayed.
-
-termisu = Termisu.new
-
-begin
-  width, height = termisu.size
-  frame = 0
-
-  # --- Draw static UI ---
-
-  y = 0
-
-  # Header box (centered title)
-  title_text = "TERMISU SHOWCASE"
-  box_inner = title_text.size + 8 # 4 spaces padding on each side
-  box_width = box_inner + 2       # +2 for border chars
-  box_x = [(width - box_width) // 2, 0].max
-  padding = (box_inner - title_text.size) // 2
-
-  box_top = "╔" + "═" * box_inner + "╗"
-  box_mid = "║" + " " * padding + title_text + " " * padding + "║"
-  box_bot = "╚" + "═" * box_inner + "╝"
-
-  box_top.each_char_with_index do |char, idx|
-    termisu.set_cell(box_x + idx, y, char, fg: Termisu::Color.cyan, attr: Termisu::Attribute::Bold)
+private def draw_header(termisu, width, height)
+  title = "    TERMISU SHOWCASE    "
+  box_x = [(width - title.size - 2) // 2, 0].max
+  # ACS maps single-line borders only. Keep the original double border by default.
+  box = if termisu.acs?
+          {"┌" + "─" * title.size + "┐", "│#{title}│", "└" + "─" * title.size + "┘"}
+        else
+          {"╔" + "═" * title.size + "╗", "║#{title}║", "╚" + "═" * title.size + "╝"}
+        end
+  box.each_with_index do |line, row|
+    label(termisu, box_x, row, line, fg: Termisu::Color.cyan, attr: Termisu::Attribute::Bold)
   end
-  y += 1
-  box_mid.each_char_with_index do |char, idx|
-    termisu.set_cell(box_x + idx, y, char, fg: Termisu::Color.cyan, attr: Termisu::Attribute::Bold)
-  end
-  y += 1
-  box_bot.each_char_with_index do |char, idx|
-    termisu.set_cell(box_x + idx, y, char, fg: Termisu::Color.cyan, attr: Termisu::Attribute::Bold)
-  end
-  y += 1
 
-  subtitle = "Pure Crystal Terminal UI Library | #{width}x#{height}"
-  start_x = [(width - subtitle.size) // 2, 0].max
-  subtitle.each_char_with_index do |char, idx|
-    termisu.set_cell(start_x + idx, y, char, fg: Termisu::Color.ansi256(245))
-  end
-  y += 2
+  subtitle = "Pure Crystal Terminal UI Library | #{width}x#{height} | "
+  repo = "Termisu on GitHub"
+  link = Termisu::Hyperlink.new("https://github.com/omarluq/termisu", id: "termisu")
+  start_x = [(width - subtitle.size - repo.size) // 2, 0].max
+  label(termisu, start_x, 3, subtitle, fg: Termisu::Color.ansi256(245))
+  label(termisu, start_x + subtitle.size, 3, repo, link: link,
+    fg: Termisu::Color.cyan, attr: Termisu::Attribute::Underline)
+end
+
+private def draw_palette(termisu, width, height, auto_color)
+  y = 5
 
   # Content width for centering sections
   content_width = 64
@@ -130,6 +112,7 @@ begin
     end
     col_x += name.size + 2
   end
+  draw_underlines(termisu, margin, y + 1)
   y += 2
 
   # Combined attributes
@@ -153,40 +136,42 @@ begin
   end
   y += 2
 
-  # --- ANSI-256 Palette ---
-  label = "ANSI-256 Palette:"
-  label.each_char_with_index do |char, idx|
-    termisu.set_cell(margin + idx, y, char, fg: Termisu::Color.yellow)
-  end
-  y += 1
+  if height >= 30
+    # --- ANSI-256 Palette ---
+    label = "ANSI-256 Palette:"
+    label.each_char_with_index do |char, idx|
+      termisu.set_cell(margin + idx, y, char, fg: Termisu::Color.yellow)
+    end
+    y += 1
 
-  # Standard 16 colors
-  16.times do |idx|
-    termisu.set_cell(margin + idx * 2, y, ' ', bg: Termisu::Color.ansi256(idx))
-    termisu.set_cell(margin + idx * 2 + 1, y, ' ', bg: Termisu::Color.ansi256(idx))
-  end
-  y += 1
+    # Standard 16 colors
+    16.times do |idx|
+      termisu.set_cell(margin + idx * 2, y, ' ', bg: Termisu::Color.ansi256(idx))
+      termisu.set_cell(margin + idx * 2 + 1, y, ' ', bg: Termisu::Color.ansi256(idx))
+    end
+    y += 1
 
-  # 6x6x6 cube (show 2 rows)
-  36.times do |col|
-    termisu.set_cell(margin + col, y, ' ', bg: Termisu::Color.ansi256(16 + col))
-  end
-  y += 1
-  36.times do |col|
-    termisu.set_cell(margin + col, y, ' ', bg: Termisu::Color.ansi256(16 + 36 + col))
-  end
-  y += 1
+    # 6x6x6 cube (show 2 rows)
+    36.times do |col|
+      termisu.set_cell(margin + col, y, ' ', bg: Termisu::Color.ansi256(16 + col))
+    end
+    y += 1
+    36.times do |col|
+      termisu.set_cell(margin + col, y, ' ', bg: Termisu::Color.ansi256(16 + 36 + col))
+    end
+    y += 1
 
-  # Grayscale (using dedicated grayscale method)
-  24.times do |level|
-    color = Termisu::Color.grayscale(level)
-    termisu.set_cell(margin + level * 2, y, '█', fg: color)
-    termisu.set_cell(margin + level * 2 + 1, y, '█', fg: color)
+    # Grayscale (using dedicated grayscale method)
+    24.times do |level|
+      color = Termisu::Color.grayscale(level)
+      termisu.set_cell(margin + level * 2, y, '█', fg: color)
+      termisu.set_cell(margin + level * 2 + 1, y, '█', fg: color)
+    end
+    y += 2
   end
-  y += 2
 
   # --- RGB Gradient (6 rows - full HSV spectrum) ---
-  label = "RGB TrueColor (16.7M colors):"
+  label = "RGB TrueColor (16.7M colors):   [C] #{auto_color ? "Auto" : "Fixed"}: #{termisu.color_depth}"
   label.each_char_with_index do |char, idx|
     termisu.set_cell(margin + idx, y, char, fg: Termisu::Color.yellow)
   end
@@ -274,74 +259,109 @@ begin
     termisu.set_cell(margin + col, y, char, fg: Termisu::Color.white, bg: bg_color)
   end
   y += 2
+end
 
-  # --- Interactive Section ---
-  status_y = y
-  key_y = y + 1
-  hint_y = height - 1
+private def label(termisu, x, y, text, **style)
+  text.each_char_with_index { |char, idx| termisu.set_cell(x + idx, y, char, **style) }
+end
 
-  hint = "Press 'q' to quit | Press any key to see it displayed"
-  hint_x = [(width - hint.size) // 2, 0].max
-  hint.each_char_with_index do |char, idx|
-    termisu.set_cell(hint_x + idx, hint_y, char, fg: Termisu::Color.ansi256(245))
+private def draw_underlines(termisu, x, y)
+  col = x
+  {Termisu::UnderlineStyle::Double, Termisu::UnderlineStyle::Curly,
+   Termisu::UnderlineStyle::Dotted, Termisu::UnderlineStyle::Dashed}.each_with_index do |style, idx|
+    label(termisu, col, y, style.to_s, underline_style: style,
+      underline_color: Termisu::Color.ansi256(45 + idx * 40))
+    col += style.to_s.size + 3
   end
+end
 
-  # --- Main Loop ---
+private def draw_showcase(termisu, auto_color)
+  width, height = termisu.size
+  termisu.clear
+  draw_header(termisu, width, height)
+  draw_palette(termisu, width, height, auto_color)
+  margin = [(width - 64) // 2, 0].max
+  status_y = [height - 5, 0].max
+  (status_y...height).each { |row| width.times { |col| termisu.set_cell(col, row, ' ') } }
+  box = termisu.acs? ? "ACS on" : "Unicode"
+  hint = "Press 'q' to quit | B: #{box} | C: color | Type or switch windows"
+  label(termisu, margin, height - 1, hint, fg: Termisu::Color.ansi256(245))
+  {width, margin, status_y}
+end
+
+private def key_label(event)
+  return "Key: #{event.key}" unless char = event.char
+  code = char.ord
+  value = code < 128 ? "byte=#{code}" : "codepoint=#{code}"
+  "Key: #{char.inspect}  #{value}  hex=0x#{code.to_s(16).upcase.rjust(2, '0')}"
+end
+
+termisu = Termisu.new
+begin
+  termisu.enable_focus_tracking
+  termisu.extended_underlines = true
+  auto_color = false
+  width, margin, status_y = draw_showcase(termisu, auto_color)
+  frame = 0
+  focus = "waiting"
   spinners = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
-
-  # Acquire raw ownership before displaying the prompt so early keystrokes
-  # cannot be consumed by the event parser.
-  termisu.with_raw_input do
-    # Initial render
-    termisu.render
-
-    loop do
-      # Wait for input with 100ms timeout for animation
-      if termisu.wait_for_input(100)
-        if byte = termisu.read_byte
-          # Quit on 'q'
-          break if byte == 'q'.ord || byte == 'Q'.ord
-
-          # Display pressed key
-          50.times { |col| termisu.set_cell(margin + col, key_y, ' ') } # Clear line
-
-          key_char = byte.chr
-          display = key_char.printable? ? "'#{key_char}'" : "(non-printable)"
-          msg = "Key: #{display}  byte=#{byte}  hex=0x#{byte.to_s(16).upcase.rjust(2, '0')}"
-          msg.each_char_with_index do |char, col|
-            termisu.set_cell(margin + col, key_y, char,
-              fg: Termisu::Color.magenta, attr: Termisu::Attribute::Bold)
-          end
-        end
+  termisu.render
+  loop do
+    message = nil
+    case event = termisu.poll_event(100)
+    when Termisu::Event::Resize
+      width, margin, status_y = draw_showcase(termisu, auto_color)
+    when Termisu::Event::Focus
+      focus = event.focused? ? "gained" : "lost"
+      message = "Focus #{focus}"
+    when Termisu::Event::Key
+      break if event.ctrl_c?
+      case event.char.try(&.downcase)
+      when 'q'
+        break
+      when 'b'
+        termisu.acs = !termisu.acs?
+        draw_showcase(termisu, auto_color)
+      when 'c'
+        auto_color = !auto_color
+        termisu.color_depth = auto_color ? Termisu::ColorDepth::Auto : Termisu::ColorDepth::RGB
+        draw_showcase(termisu, auto_color)
       end
-
-      # Update animation
-      frame += 1
-      spinner = spinners[frame % spinners.size]
-
-      # Clear and redraw status line
-      60.times { |col| termisu.set_cell(margin + col, status_y, ' ') }
-
-      status = "#{spinner} Running... Frame #{frame}"
-      status.each_char_with_index do |char, col|
-        termisu.set_cell(margin + col, status_y, char, fg: Termisu::Color.green)
-      end
-
-      # Color cycling dots
-      3.times do |dot|
-        color_idx = ((frame * 3) + (dot * 72)) % 216 + 16
-        termisu.set_cell(width - 4 + dot, status_y, '●', fg: Termisu::Color.ansi256(color_idx))
-      end
-
-      termisu.render
+      message = key_label(event)
     end
+
+    # Scroll only the event history, leaving the palette and controls fixed.
+    if message && status_y + 3 < termisu.size[1] - 1
+      termisu.scroll_rows(top: status_y + 1, bottom: status_y + 3, lines: 1)
+      label(termisu, margin, status_y + 3, message, fg: Termisu::Color.magenta, attr: Termisu::Attribute::Bold)
+    end
+    # Update animation
+    frame += 1
+    spinner = spinners[frame % spinners.size]
+
+    # Clear and redraw status line
+    60.times { |col| termisu.set_cell(margin + col, status_y, ' ') }
+
+    status = "#{spinner} Running...  Focus: #{focus}  Frame #{frame}"
+    status.each_char_with_index do |char, col|
+      termisu.set_cell(margin + col, status_y, char, fg: Termisu::Color.green)
+    end
+
+    # Color cycling dots
+    3.times do |dot|
+      color_idx = ((frame * 3) + (dot * 72)) % 216 + 16
+      termisu.set_cell(width - 4 + dot, status_y, '●', fg: Termisu::Color.ansi256(color_idx))
+    end
+
+    termisu.render
   end
 
   # Animated goodbye (from demo.cr)
-  60.times { |col| termisu.set_cell(margin + col, status_y, ' ') }
-  60.times { |col| termisu.set_cell(margin + col, key_y, ' ') }
-
+  termisu.clear
+  width, height = termisu.size
   goodbye = "Thanks for trying Termisu! Goodbye! 👋"
+  margin = [(width - goodbye.size) // 2, 0].max
+  status_y = height // 2
   termisu.set_cursor(margin, status_y)
   termisu.render
   sleep 0.2.seconds
