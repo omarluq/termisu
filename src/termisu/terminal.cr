@@ -104,6 +104,7 @@ class Termisu::Terminal < Termisu::Renderer
   # render state since we're entering a fresh screen.
   def enter_alternate_screen
     return if @alternate_screen
+    hide_images
     lifecycle_log { Log.debug { "Entering alternate screen" } }
 
     # Record the transition before emitting anything so a partial write is
@@ -133,9 +134,10 @@ class Termisu::Terminal < Termisu::Renderer
 
     # Clear first so shutdown is exactly-once even when output fails. Continue
     # through every restoration step and report the first error afterwards.
+    error = capture_cleanup_error(nil) { hide_images }
     @alternate_screen = false
     @cursor = Cursor.new visible: true
-    error = capture_cleanup_error(nil) { apply_cursor_state }
+    error = capture_cleanup_error(error) { apply_cursor_state }
     error = capture_cleanup_error(error) { write(@terminfo.exit_keypad_seq) }
     error = capture_cleanup_error(error) { write(@terminfo.exit_ca_seq) }
     reset_render_state
@@ -153,6 +155,7 @@ class Termisu::Terminal < Termisu::Renderer
   # Writes the clear screen escape sequence immediately and flushes.
   # Also resets cached render state since screen content is cleared.
   def clear_screen
+    hide_images
     Log.debug { "Clearing screen" }
     write(@terminfo.clear_screen_seq)
     reset_render_state
@@ -645,6 +648,7 @@ class Termisu::Terminal < Termisu::Renderer
   # Keep `set_mode` as a command: it reconfigures the terminal, not just a property.
   # ameba:disable Naming/AccessorMethodName
   def set_mode(mode : Terminal::Mode)
+    hide_images
     Log.debug { "Setting mode: #{mode}" }
     @backend.set_mode(mode)
     {% if flag?(:win32) %}
@@ -716,6 +720,7 @@ class Termisu::Terminal < Termisu::Renderer
         # Mode 2004 off for the same window and by the same rule as the mouse above. Kept in
         # a method rather than inlined next to it only to hold `with_mode` under the
         # cyclomatic-complexity limit; the ordering requirement is identical.
+        hide_images
         suspend_bracketed_paste
         set_focus_tracking(false)
 
@@ -837,7 +842,8 @@ class Termisu::Terminal < Termisu::Renderer
     @mode_scope_gate.synchronize { }
 
     lifecycle_log { Log.debug { "Closing terminal" } }
-    error = capture_cleanup_error(nil) { disable_mouse }
+    error = capture_cleanup_error(nil) { hide_images }
+    error = capture_cleanup_error(error) { disable_mouse }
     error = capture_cleanup_error(error) { disable_focus_tracking }
     error = capture_cleanup_error(error) { disable_enhanced_keyboard }
     error = capture_cleanup_error(error) { disable_bracketed_paste }
@@ -846,6 +852,7 @@ class Termisu::Terminal < Termisu::Renderer
     error = capture_cleanup_error(error) { exit_alternate_screen }
     # Backend#close restores termios and closes descriptors even if restoration
     # fails. Keep it last, but always reach it after escape-sequence failures.
+    @images = nil
     error = capture_cleanup_error(error) { @backend.close }
     raise error if error
   end
@@ -858,6 +865,7 @@ class Termisu::Terminal < Termisu::Renderer
   end
 
   private def invalidate_physical_render_state : Nil
+    @pending_image_exit = true if @images.try(&.transmitting?)
     @pending_link_exit ||= @unflushed_link
     @pending_acs_exit ||= @acs_encoder.try(&.leave)
     @buffer.invalidate
@@ -917,17 +925,21 @@ class Termisu::Terminal < Termisu::Renderer
   private def recover_output : Nil
     sequence = @pending_acs_exit
     close_link = @pending_link_exit
-    return unless sequence || close_link
+    end_image = @pending_image_exit
+    return unless sequence || close_link || end_image
 
     # Both write overloads check for recovery, so disarm before writing.
     @pending_acs_exit = nil
+    @pending_image_exit = false
     @pending_link_exit = false
+    write("\e\\") if end_image
     write("\e\\" + LINK_EXIT) if close_link
     write(sequence) if sequence
     flush
   rescue error
     @pending_link_exit = true if close_link
     @pending_acs_exit = sequence
+    @pending_image_exit = true if end_image
     raise error
   end
 
@@ -1045,11 +1057,13 @@ class Termisu::Terminal < Termisu::Renderer
   # When sync_updates is enabled, wraps the render in DEC mode 2026 sequences
   # (BSU/ESU) to prevent screen tearing during rapid updates.
   def render : Nil
+    @buffer_may_be_dirty = @buffer.any_dirty? if @images
     if !@buffer_may_be_dirty && @established_cursor == @cursor
       flush
       return
     end
 
+    return sync if @images
     established = !@established_cursor.nil?
     render_transaction do
       @buffer.apply_pending_scroll { |top, bottom, lines| established && scroll_region(top, bottom, lines) }
@@ -1070,8 +1084,10 @@ class Termisu::Terminal < Termisu::Renderer
   # When sync_updates is enabled, wraps the sync in DEC mode 2026 sequences
   # (BSU/ESU) to prevent screen tearing during the full redraw.
   def sync : Nil
-    render_transaction do
-      @buffer.sync_to(self, auto_flush: false)
+    if images = @images
+      repaint_images(images)
+    else
+      render_transaction { @buffer.sync_to(self, auto_flush: false) }
     end
     @established_cursor = @cursor
     @buffer_may_be_dirty = false

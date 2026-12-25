@@ -37,7 +37,7 @@ class Termisu::Buffer
   @row_non_default_counts : Array(Int32) # Number of non-default cells per back-buffer row
   @dirty_rows : Array(Bool)              # Rows that may differ between front/back
   @dirty_row_list : Array(Int32)         # Ordered list of currently dirty row indices
-  @any_dirty : Bool                      # Fast-path flag for dirty row checks
+  getter? any_dirty : Bool               # Fast-path flag for dirty row checks
   @pending_scroll : Tuple(Int32, Int32, Int32)?
 
   # Per-row damage range, stored as flat buffer indices: for a dirty row,

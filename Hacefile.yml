@@ -376,6 +376,7 @@ tasks:
       crystal build examples/keyboard_and_mouse.cr -o bin/kmd --release
       crystal build examples/animation.cr -o bin/animation --release
       crystal build tests/fixtures/input_ownership.cr -o bin/input-ownership-fixture --release
+      crystal build tests/fixtures/images.cr -o bin/images-fixture
       crystal build src/termisu/testing/ctty_exec.cr -o bin/ctty-exec
   e2e:
     description: Build examples and run the Crystal-native E2E suite (spec/e2e)
