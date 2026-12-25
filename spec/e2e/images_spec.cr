@@ -25,7 +25,7 @@ describe "retained graphics" do
       frame.scan(/\e_Ga=T/).size.should eq(1)
       frame.should contain("\e[2;3H\e_Ga=T,t=d,f=24,i=1414332417,p=1")
       frame.should contain("\e[3;6H\eP0;1q\"1;1;8;12")
-      frame.index!("\e_Ga=d,d=I,i=1414332417,p=1,q=2\e\\").should be > frame.index!("\eP0;1q")
+      frame.index!("\e_Gq=2,d=I,i=1414332417,p=1,a=d\e\\").should be > frame.index!("\eP0;1q")
     end
   end
 end

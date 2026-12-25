@@ -48,7 +48,8 @@ module Termisu::Graphics
 
     # Remove only this placement and free its image data if unreferenced.
     def delete(io : IO) : Nil
-      io << "\e_Ga=d,d=I,i=" << @image_id << ",p=" << @placement_id << ",q=2\e\\"
+      # A recovery ST must never complete a truncated a=d (delete all visible images).
+      io << "\e_Gq=2,d=I,i=" << @image_id << ",p=" << @placement_id << ",a=d\e\\"
     end
   end
 end

@@ -46,7 +46,7 @@ describe Termisu::Graphics::Kitty do
     io = IO::Memory.new
     slot.delete(io)
     Termisu::Graphics::Kitty.new(UInt32::MAX, 8_u32).delete(io)
-    io.to_s.should eq("\e_Ga=d,d=I,i=42,p=7,q=2\e\\\e_Ga=d,d=I,i=4294967295,p=8,q=2\e\\")
+    io.to_s.should eq("\e_Gq=2,d=I,i=42,p=7,a=d\e\\\e_Gq=2,d=I,i=4294967295,p=8,a=d\e\\")
   end
 
   it "rejects anonymous IDs" do

@@ -11,13 +11,13 @@ private class ImageTerminfo < Termisu::Terminfo
 end
 
 private class InterruptedImageTerminal < CaptureTerminal
-  property? interrupt = false
+  property interrupt_at : Int32?
   property? fail_flush = false
 
   def write(data : Bytes, columns_advanced = 0)
-    if interrupt? && String.new(data).starts_with?("\e_Ga=T")
-      @interrupt = false
-      super(data[0, 8], columns_advanced)
+    if (size = interrupt_at) && String.new(data).starts_with?("\e_G")
+      @interrupt_at = nil
+      super(data[0, size], columns_advanced)
       raise IO::Error.new("partial image")
     end
     super
@@ -49,7 +49,7 @@ describe "Terminal images" do
     term.output.should be_empty
     term.place_image(0, image, x: 79, y: 23, columns: 2, rows: 2, protocol: :text)
     term.render
-    term.output.should contain("\e_Ga=d,d=I,i=1414332417,p=1,q=2\e\\")
+    term.output.should contain("\e_Gq=2,d=I,i=1414332417,p=1,a=d\e\\")
     term.output.should contain("\e[24;80H@\e")
     term.get_cell(79, 23).try(&.grapheme).should eq("Y")
     term.set_cell(79, 23, 'Z')
@@ -150,10 +150,27 @@ describe "Terminal images" do
     term.try(&.close)
   end
 
+  it "never completes an unscoped Kitty delete on a short write" do
+    term = InterruptedImageTerminal.new
+    term.place_image(0, image, x: 0, y: 0, columns: 1, rows: 1, protocol: :kitty)
+    term.render
+    term.clear_captured
+    term.delete_image(0)
+    term.interrupt_at = 6
+    expect_raises(IO::Error, "partial image") { term.render }
+    term.output.should contain("\e_Gq=2\e\\")
+    term.output.should_not contain("\e_Ga=d")
+    term.clear_captured
+    term.render
+    term.output.should contain("\e_Gq=2,d=I,i=1414332417,p=1,a=d\e\\")
+  ensure
+    term.try(&.close)
+  end
+
   it "terminates partial controls, retries failed flushes and remembers potentially live IDs" do
     term = InterruptedImageTerminal.new
     term.place_image(0, image, x: 0, y: 0, columns: 1, rows: 1, protocol: :kitty)
-    term.interrupt = true
+    term.interrupt_at = 8
     expect_raises(IO::Error, "partial image") { term.render }
     term.output.should contain("\e_Ga=T,t\e\\")
     term.clear_captured
