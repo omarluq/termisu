@@ -1,5 +1,13 @@
 require "../../spec_helper"
 
+private class KittyOutput < IO::Memory
+  getter flushes = 0
+
+  def flush : Nil
+    @flushes += 1
+  end
+end
+
 describe Termisu::Graphics::Kitty do
   slot = Termisu::Graphics::Kitty.new(42_u32, 7_u32)
   pixel = Termisu::Graphics::Image.new(1, 1, Bytes[255, 0, 0])
@@ -15,8 +23,9 @@ describe Termisu::Graphics::Kitty do
     [1, 1023, 1024, 1025, 2048, 2049].each do |width|
       rgb = Bytes.new(width * 3, &.to_u8!)
       image = Termisu::Graphics::Image.new(width, 1, rgb)
-      io = IO::Memory.new
+      io = KittyOutput.new
       slot.draw(io, image, columns: 1, rows: 2)
+      io.flushes.should eq(0)
       chunks = io.to_s.split("\e\\")
       chunks.pop.should eq("")
       chunks.size.should eq((width + 1023) // 1024)

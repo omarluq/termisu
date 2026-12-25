@@ -38,7 +38,8 @@ module Termisu::Graphics
       until rgb.empty?
         size = Math.min(CHUNK_BYTES, rgb.size)
         io << (size < rgb.size ? "q=2,m=1;" : "q=2,m=0;")
-        Base64.strict_encode(rgb[0, size], io)
+        # The IO overload flushes before the chunk terminator.
+        io << Base64.strict_encode(rgb[0, size])
         io << "\e\\"
         rgb = rgb[size..]
         io << "\e_G" unless rgb.empty?
