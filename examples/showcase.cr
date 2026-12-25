@@ -262,7 +262,11 @@ private def draw_palette(termisu, width, height, auto_color)
 end
 
 private def label(termisu, x, y, text, **style)
-  text.each_char_with_index { |char, idx| termisu.set_cell(x + idx, y, char, **style) }
+  text.each_grapheme do |grapheme|
+    value = grapheme.to_s
+    termisu.set_cell(x, y, value, **style)
+    x += Termisu::UnicodeWidth.grapheme_width(value)
+  end
 end
 
 private def draw_underlines(termisu, x, y)

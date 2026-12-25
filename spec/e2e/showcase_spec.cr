@@ -159,6 +159,13 @@ describe "Showcase application (e2e)" do
         term.get_by_text("ANSI-8 Colors:").should be_true
       end
     end
+    it "echoes a wide key without overwriting its second column" do
+      with_showcase do |term|
+        term.write("中")
+        term.get_by_text("Key: '中'").should be_true
+      end
+    end
+
     it "echoes a key press with byte and hex" do
       with_showcase do |term|
         term.write("a")
