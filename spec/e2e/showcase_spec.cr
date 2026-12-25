@@ -166,6 +166,15 @@ describe "Showcase application (e2e)" do
       end
     end
 
+    it "keeps the full RGB gradient above the event log at 30 rows" do
+      with_showcase do |term|
+        term.resize(100, 30)
+        term.get_by_text("100x30").should be_true
+        term.wait_until { (17..22).all? { |row| term.screen.row_text(row).includes?("█" * 64) } }.should be_true
+        term.get_by_text("Press 'q' to quit").should be_true
+      end
+    end
+
     it "echoes a key press with byte and hex" do
       with_showcase do |term|
         term.write("a")

@@ -23,7 +23,7 @@ private def draw_header(termisu, width, height)
     fg: Termisu::Color.cyan, attr: Termisu::Attribute::Underline)
 end
 
-private def draw_palette(termisu, width, height, auto_color)
+private def draw_palette(termisu, width, status_y, auto_color)
   y = 5
 
   # Content width for centering sections
@@ -136,7 +136,8 @@ private def draw_palette(termisu, width, height, auto_color)
   end
   y += 2
 
-  if height >= 30
+  # Reserve six rows for the indexed palette and seven for the RGB gradient.
+  if y + 6 + 7 <= status_y
     # --- ANSI-256 Palette ---
     label = "ANSI-256 Palette:"
     label.each_char_with_index do |char, idx|
@@ -179,7 +180,7 @@ private def draw_palette(termisu, width, height, auto_color)
 
   # Full HSV color space: hue across columns, brightness down rows
   gradient_width = [64, width - margin * 2].min
-  6.times do |row|
+  [6, status_y - y].min.times do |row|
     brightness = 1.0 - (row * 0.15) # 100% down to 25%
     gradient_width.times do |idx|
       # HSV to RGB conversion (saturation=1, varying brightness)
@@ -205,6 +206,8 @@ private def draw_palette(termisu, width, height, auto_color)
   end
   y += 7
 
+  return if y + 2 > status_y
+
   # --- Color Conversions (from colors.cr) ---
   label = "Color Conversion: RGB→ANSI256→ANSI8"
   label.each_char_with_index do |char, idx|
@@ -229,6 +232,8 @@ private def draw_palette(termisu, width, height, auto_color)
   6.times { |idx| termisu.set_cell(margin + 31 + idx, y, '█', fg: ansi8_color) }
   y += 2
 
+  return if y + 3 > status_y
+
   # --- Hex Colors (from colors.cr) ---
   label = "Hex Colors:"
   label.each_char_with_index do |char, idx|
@@ -245,6 +250,8 @@ private def draw_palette(termisu, width, height, auto_color)
     end
   end
   y += 3
+
+  return if y + 2 > status_y
 
   # --- Background Colors ---
   label = "Background Colors:"
@@ -283,9 +290,9 @@ private def draw_showcase(termisu, auto_color)
   width, height = termisu.size
   termisu.clear
   draw_header(termisu, width, height)
-  draw_palette(termisu, width, height, auto_color)
-  margin = [(width - 64) // 2, 0].max
   status_y = [height - 5, 0].max
+  draw_palette(termisu, width, status_y, auto_color)
+  margin = [(width - 64) // 2, 0].max
   (status_y...height).each { |row| width.times { |col| termisu.set_cell(col, row, ' ') } }
   box = termisu.acs? ? "ACS on" : "Unicode"
   hint = "Press 'q' to quit | B: #{box} | C: color | Type or switch windows"
