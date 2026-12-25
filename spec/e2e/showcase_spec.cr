@@ -175,6 +175,18 @@ describe "Showcase application (e2e)" do
       end
     end
 
+    it "echoes modified letters instead of running shortcuts" do
+      with_showcase do |term|
+        term.write("\x02")
+        term.get_by_text("Key: 'b'").should be_true
+        term.get_by_text("B: Unicode").should be_true
+        term.write("\x11")
+        term.get_by_text("Key: 'q'").should be_true
+        term.write("C")
+        term.get_by_text("[C] Auto:").should be_true
+      end
+    end
+
     it "echoes a key press with byte and hex" do
       with_showcase do |term|
         term.write("a")

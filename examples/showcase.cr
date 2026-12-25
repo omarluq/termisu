@@ -300,6 +300,11 @@ private def draw_showcase(termisu, auto_color)
   {width, margin, status_y}
 end
 
+private def shortcut(event)
+  return if event.ctrl? || event.alt? || event.meta?
+  event.char.try(&.downcase)
+end
+
 private def key_label(event)
   return "Key: #{event.key}" unless char = event.char
   code = char.ord
@@ -327,7 +332,7 @@ begin
       message = "Focus #{focus}"
     when Termisu::Event::Key
       break if event.ctrl_c?
-      case event.char.try(&.downcase)
+      case shortcut(event)
       when 'q'
         break
       when 'b'
