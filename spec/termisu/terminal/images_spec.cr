@@ -1,5 +1,15 @@
 require "../../spec_helper"
 
+private class ImageTerminfo < Termisu::Terminfo
+  def cup_is_standard? : Bool
+    false
+  end
+
+  def cursor_position_seq(row : Int32, col : Int32) : String
+    "<#{row},#{col}>"
+  end
+end
+
 private class InterruptedImageTerminal < CaptureTerminal
   property? interrupt = false
   property? fail_flush = false
@@ -50,6 +60,16 @@ describe "Terminal images" do
     term.output.should contain("Z")
     term.output.should_not contain("@")
     term.output.should_not contain("\e_G")
+  ensure
+    term.try(&.close)
+  end
+
+  it "positions every fallback row with the terminal's cursor capability" do
+    term = CaptureTerminal.new(terminfo: ImageTerminfo.new)
+    term.place_image(0, image, x: 2, y: 1, columns: 2, rows: 2, protocol: :text)
+    term.render
+    term.output.should contain("<1,2>@@<2,2>@@")
+    term.output.should_not contain("\e[2;3H")
   ensure
     term.try(&.close)
   end
