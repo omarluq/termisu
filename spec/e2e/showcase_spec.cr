@@ -9,15 +9,18 @@ private def with_showcase(&)
   end
 end
 
-private def showcase_output(pty, marker)
+private def showcase_output(io, marker, following = nil)
   output = IO::Memory.new
   bytes = Bytes.new(8192)
   while output.size < 512 * 1024
-    count = pty.master.read(bytes)
+    count = io.read(bytes)
     break if count.zero?
     output.write(bytes[0, count])
     captured = output.to_s
-    return captured if captured.index(marker)
+    if start = captured.byte_index(marker)
+      return captured unless following
+      return captured if captured.byte_index(following, start + marker.bytesize)
+    end
   end
   fail "Missing showcase output: #{marker.inspect}"
 end
@@ -134,6 +137,11 @@ describe "Showcase application (e2e)" do
   end
 
   describe "interactive section" do
+    it "matches cursor markers across a split UTF-8 character in PTY output" do
+      output = "\e[?25h" + "x" * 8185 + "●\e[?25l"
+      showcase_output(IO::Memory.new(output), "\e[?25h", "\e[?25l").should eq(output)
+    end
+
     it "fits the text sunset above the log, hides it when crowded and restores the gradient" do
       requires_binary "bin/showcase"
       Termisu::Testing.terminal("bin/showcase", cols: 100, rows: 30,
@@ -166,13 +174,13 @@ describe "Showcase application (e2e)" do
           env: {"TERM" => "xterm-256color", "TERMISU_SHOWCASE_IMAGE" => choice})
         begin
           pty.master.read_timeout = 5.seconds
-          initial = showcase_output(pty, "Running")
+          initial = showcase_output(pty.master, "Running")
           initial.should_not contain("\e_G")
           initial.should_not contain("\eP")
           pty.write("g")
-          showcase_output(pty, "\e[18;9H#{header}")
+          showcase_output(pty.master, "\e[18;9H#{header}")
           pty.write("q")
-          goodbye = showcase_output(pty, /\e\[\?25h.*\e\[\?25l/m)
+          goodbye = showcase_output(pty.master, "\e[?25h", "\e[?25l")
           goodbye.split("\e[?25h", 2).last.should_not contain(header)
           if choice == "kitty"
             goodbye.rindex!("\e_Gq=2,d=I,i=1414332417,p=1,a=d\e\\").should be > (goodbye.rindex(header) || -1)
