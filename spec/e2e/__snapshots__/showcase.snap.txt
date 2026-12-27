@@ -47,7 +47,7 @@
 
 
 
-                  Press 'q' to quit | B: Unicode | C: color | Type or switch windows
+                  Press 'q' to quit | B: Unicode | C: color | g: image off | Focus
 
 # styles
 r0 c37-62 "╔════════════════════════╗" fg=ansi8(6) bg=default attr=Bold
@@ -683,7 +683,8 @@ r49 c49 "|" fg=ansi256(245) bg=default attr=None
 r49 c51-52 "C:" fg=ansi256(245) bg=default attr=None
 r49 c54-58 "color" fg=ansi256(245) bg=default attr=None
 r49 c60 "|" fg=ansi256(245) bg=default attr=None
-r49 c62-65 "Type" fg=ansi256(245) bg=default attr=None
-r49 c67-68 "or" fg=ansi256(245) bg=default attr=None
-r49 c70-75 "switch" fg=ansi256(245) bg=default attr=None
-r49 c77-83 "windows" fg=ansi256(245) bg=default attr=None
+r49 c62-63 "g:" fg=ansi256(245) bg=default attr=None
+r49 c65-69 "image" fg=ansi256(245) bg=default attr=None
+r49 c71-73 "off" fg=ansi256(245) bg=default attr=None
+r49 c75 "|" fg=ansi256(245) bg=default attr=None
+r49 c77-81 "Focus" fg=ansi256(245) bg=default attr=None

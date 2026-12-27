@@ -9,6 +9,19 @@ private def with_showcase(&)
   end
 end
 
+private def showcase_output(pty, marker)
+  output = IO::Memory.new
+  bytes = Bytes.new(8192)
+  while output.size < 512 * 1024
+    count = pty.master.read(bytes)
+    break if count.zero?
+    output.write(bytes[0, count])
+    captured = output.to_s
+    return captured if captured.includes?(marker)
+  end
+  fail "Missing showcase output: #{marker.inspect}"
+end
+
 private def signal_showcase(child : Process, signal : Signal) : Bool
   return false if child.terminated?
   child.signal(signal)
@@ -121,6 +134,55 @@ describe "Showcase application (e2e)" do
   end
 
   describe "interactive section" do
+    it "fits the text sunset above the log, hides it when crowded and restores the gradient" do
+      requires_binary "bin/showcase"
+      Termisu::Testing.terminal("bin/showcase", cols: 100, rows: 30,
+        env: {"TERMISU_SHOWCASE_IMAGE" => "sixel:0x16"}) do |term|
+        term.get_by_text("g: image off").should be_true
+        term.write("\x07")
+        term.get_by_text("Key: 'g'").should be_true
+        term.get_by_text("g: image off").should be_true
+        term.write("g")
+        term.get_by_text("." * 16 + "█" * 48).should be_true
+        term.resize(80, 22)
+        term.get_by_text("80x22").should be_true
+        term.wait_until { term.screen.row_text(17).includes?("Running") }.should be_true
+        term.resize(80, 24)
+        term.get_by_text("." * 16 + "█" * 48).should be_true
+        term.write("bc\e[I")
+        term.get_by_text("Focus gained").should be_true
+        term.get_by_text("." * 16 + "█" * 48).should be_true
+        term.write("g")
+        term.get_by_text("g: image off").should be_true
+        term.wait_until { term.screen.row_text(17).includes?("█" * 64) }.should be_true
+      end
+    end
+
+    {"kitty"      => "\e_Ga=T,t=d,f=24,i=1414332417,p=1,s=16,v=12,w=16,h=12,c=16,r=6,C=1,q=2,m=0;",
+     "sixel:8x16" => "\eP0;1q\"1;1;128;96"}.each do |choice, header|
+      it "emits #{choice} at the gradient only after g and removes it for goodbye" do
+        requires_binary "bin/showcase"
+        pty = Termisu::Testing::Pty.new("bin/showcase", cols: 80, rows: 30,
+          env: {"TERM" => "xterm-256color", "TERMISU_SHOWCASE_IMAGE" => choice})
+        begin
+          pty.master.read_timeout = 5.seconds
+          initial = showcase_output(pty, "Running")
+          initial.should_not contain("\e_G")
+          initial.should_not contain("\eP")
+          pty.write("g")
+          showcase_output(pty, "\e[18;9H#{header}")
+          pty.write("q")
+          goodbye = showcase_output(pty, "\e[?25h")
+          if choice == "kitty"
+            goodbye.rindex!("\e_Gq=2,d=I,i=1414332417,p=1,a=d\e\\").should be > (goodbye.rindex(header) || -1)
+          end
+          showcase_output(pty, "\e[?25l").should_not contain(header)
+        ensure
+          pty.close
+        end
+      end
+    end
+
     it "shows the quit hint, running status and spinner" do
       with_showcase do |term|
         term.get_by_text(/Press 'q' to quit/).should be_true

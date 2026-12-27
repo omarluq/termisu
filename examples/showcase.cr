@@ -23,7 +23,38 @@ private def draw_header(termisu, width, height)
     fg: Termisu::Color.cyan, attr: Termisu::Attribute::Underline)
 end
 
-private def draw_palette(termisu, width, status_y, auto_color)
+private def sunset
+  rgb = IO::Memory.new
+  12.times do |y|
+    16.times do |x|
+      if (x - 8)**2 + (y - 5)**2 <= 16
+        rgb.write(Bytes[255, 240, 160])
+      elsif y >= 8
+        rgb.write(Bytes[0, 64, 128])
+      else
+        rgb.write(Bytes[(32 + y * 30).to_u8, 32, 96])
+      end
+    end
+  end
+  Termisu::Graphics::Image.new(16, 12, rgb.to_slice)
+end
+
+private def place_sunset(termisu, image, x, y, columns, rows)
+  return termisu.delete_image(0) if columns <= 0 || rows <= 0
+
+  protocol = case ENV["TERMISU_SHOWCASE_IMAGE"]?
+             when nil     then Termisu::Graphics::Protocol.resolve
+             when "kitty" then Termisu::Graphics::Protocol::Kitty
+             when /\Asixel:([1-9][0-9]?)x([1-9][0-9]?)\z/
+               pixels = {$1.to_i, $2.to_i}
+               Termisu::Graphics::Protocol::Sixel
+             else Termisu::Graphics::Protocol::Text
+             end
+  termisu.place_image(0, image, x: x, y: y, columns: columns, rows: rows,
+    protocol: protocol, cell_pixels: pixels)
+end
+
+private def draw_palette(termisu, width, status_y, auto_color, image)
   y = 5
 
   # Content width for centering sections
@@ -180,6 +211,9 @@ private def draw_palette(termisu, width, status_y, auto_color)
 
   # Full HSV color space: hue across columns, brightness down rows
   gradient_width = [64, width - margin * 2].min
+  if image
+    place_sunset(termisu, image, margin, y, Math.min(16, gradient_width), Math.min(6, status_y - y))
+  end
   [6, status_y - y].min.times do |row|
     brightness = 1.0 - (row * 0.15) # 100% down to 25%
     gradient_width.times do |idx|
@@ -286,16 +320,16 @@ private def draw_underlines(termisu, x, y)
   end
 end
 
-private def draw_showcase(termisu, auto_color)
+private def draw_showcase(termisu, auto_color, image)
   width, height = termisu.size
   termisu.clear
   draw_header(termisu, width, height)
   status_y = [height - 5, 0].max
-  draw_palette(termisu, width, status_y, auto_color)
+  draw_palette(termisu, width, status_y, auto_color, image)
   margin = [(width - 64) // 2, 0].max
   (status_y...height).each { |row| width.times { |col| termisu.set_cell(col, row, ' ') } }
   box = termisu.acs? ? "ACS on" : "Unicode"
-  hint = "Press 'q' to quit | B: #{box} | C: color | Type or switch windows"
+  hint = "Press 'q' to quit | B: #{box} | C: color | g: image #{image ? "on" : "off"} | Focus"
   label(termisu, margin, height - 1, hint, fg: Termisu::Color.ansi256(245))
   {width, margin, status_y}
 end
@@ -317,7 +351,8 @@ begin
   termisu.enable_focus_tracking
   termisu.extended_underlines = true
   auto_color = false
-  width, margin, status_y = draw_showcase(termisu, auto_color)
+  image = nil
+  width, margin, status_y = draw_showcase(termisu, auto_color, image)
   frame = 0
   focus = "waiting"
   spinners = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
@@ -326,7 +361,7 @@ begin
     message = nil
     case event = termisu.poll_event(100)
     when Termisu::Event::Resize
-      width, margin, status_y = draw_showcase(termisu, auto_color)
+      width, margin, status_y = draw_showcase(termisu, auto_color, image)
     when Termisu::Event::Focus
       focus = event.focused? ? "gained" : "lost"
       message = "Focus #{focus}"
@@ -337,11 +372,17 @@ begin
         break
       when 'b'
         termisu.acs = !termisu.acs?
-        draw_showcase(termisu, auto_color)
+        draw_showcase(termisu, auto_color, image)
       when 'c'
         auto_color = !auto_color
         termisu.color_depth = auto_color ? Termisu::ColorDepth::Auto : Termisu::ColorDepth::RGB
-        draw_showcase(termisu, auto_color)
+        draw_showcase(termisu, auto_color, image)
+      when 'g'
+        if event.char == 'g' && event.modifiers.none?
+          image = image ? nil : sunset
+          termisu.delete_image(0) unless image
+          draw_showcase(termisu, auto_color, image)
+        end
       end
       message = key_label(event)
     end
@@ -373,6 +414,7 @@ begin
   end
 
   # Animated goodbye (from demo.cr)
+  termisu.delete_image(0) if image
   termisu.clear
   width, height = termisu.size
   goodbye = "Thanks for trying Termisu! Goodbye! 👋"
