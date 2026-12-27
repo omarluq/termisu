@@ -138,8 +138,8 @@ describe "Showcase application (e2e)" do
 
   describe "interactive section" do
     it "matches cursor markers across a split UTF-8 character in PTY output" do
-      output = "\e[?25h" + "x" * 8185 + "●\e[?25l"
-      showcase_output(IO::Memory.new(output), "\e[?25h", "\e[?25l").should eq(output)
+      output = "\e[?25h" + "x" * 8185 + "●\e[?2026l"
+      showcase_output(IO::Memory.new(output), "\e[?25h", "\e[?2026l").should eq(output)
     end
 
     it "fits the text sunset above the log, hides it when crowded and restores the gradient" do
@@ -180,7 +180,7 @@ describe "Showcase application (e2e)" do
           pty.write("g")
           showcase_output(pty.master, "\e[18;9H#{header}")
           pty.write("q")
-          goodbye = showcase_output(pty.master, "\e[?25h", "\e[?25l")
+          goodbye = showcase_output(pty.master, "\e[?25h", "\e[?2026l")
           goodbye.split("\e[?25h", 2).last.should_not contain(header)
           if choice == "kitty"
             goodbye.rindex!("\e_Gq=2,d=I,i=1414332417,p=1,a=d\e\\").should be > (goodbye.rindex(header) || -1)
