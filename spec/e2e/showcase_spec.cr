@@ -17,7 +17,7 @@ private def showcase_output(pty, marker)
     break if count.zero?
     output.write(bytes[0, count])
     captured = output.to_s
-    return captured if captured.includes?(marker)
+    return captured if captured.index(marker)
   end
   fail "Missing showcase output: #{marker.inspect}"
 end
@@ -172,11 +172,11 @@ describe "Showcase application (e2e)" do
           pty.write("g")
           showcase_output(pty, "\e[18;9H#{header}")
           pty.write("q")
-          goodbye = showcase_output(pty, "\e[?25h")
+          goodbye = showcase_output(pty, /\e\[\?25h.*\e\[\?25l/m)
+          goodbye.split("\e[?25h", 2).last.should_not contain(header)
           if choice == "kitty"
             goodbye.rindex!("\e_Gq=2,d=I,i=1414332417,p=1,a=d\e\\").should be > (goodbye.rindex(header) || -1)
           end
-          showcase_output(pty, "\e[?25l").should_not contain(header)
         ensure
           pty.close
         end
