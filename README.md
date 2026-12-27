@@ -143,6 +143,44 @@ region when the distance reaches its height. Invalid bounds raise `ArgumentError
 Scrolling includes staged edits and preserves the cursor. `render` uses terminal
 scrolling when safe, otherwise it redraws changed cells.
 
+### Image overlays (Crystal)
+
+Run `bin/hace showcase` and press lowercase `g` to toggle a generated sunset
+on the RGB gradient. It starts off. Try `TERMISU_SHOWCASE_IMAGE=text bin/hace showcase`
+for ASCII, `TERMISU_SHOWCASE_IMAGE=kitty bin/hace showcase` for Kitty, or
+`TERMISU_SHOWCASE_IMAGE=sixel:8x16 bin/hace showcase` **only** for a Sixel terminal
+with 8×16 pixel cells (substitute measured width and height, each 1–99).
+Invalid overrides use text. No terminal probes are sent.
+
+```crystal
+require "termisu"
+
+image = Termisu::Graphics::Image.new(2, 1, Bytes[0, 0, 0, 255, 255, 255])
+ui = Termisu.new
+begin
+  ui.place_image(0, image, x: 2, y: 1, columns: 2, rows: 1)
+  ui.render
+  sleep 2.seconds
+  ui.delete_image(0)
+  ui.render
+ensure
+  ui.close
+end
+```
+
+| Protocol | Passive hints when `protocol:` is omitted | Requirements |
+| --- | --- | --- |
+| `:text` | Default, including TMUX, STY or ZELLIJ present | ASCII brightness samples, no upscaling |
+| `:kitty` | `TERM=xterm-kitty` and positive `KITTY_WINDOW_ID` | Kitty graphics; reserve IDs `0x544d0001`–`0x544d0008` |
+| `:sixel` | `TERM=wezterm` or `xterm-256color`, `TERM_PROGRAM=WezTerm`, nonnegative `WEZTERM_PANE` | Accurate `cell_pixels: {width, height}`, cursor-relative drawing and text overwrite erasure |
+
+Explicit protocols bypass hints, which cannot guarantee support. Missing or unsafe
+Sixel geometry falls back to ASCII; update it after font changes. Use packed RGB8
+(top-down, no padding), 1–4096 per axis, at most 4,194,304 pixels. Slots 0–7 share
+12 MiB. Place at nonnegative cell coordinates with 1–4096 columns and rows.
+Overlays stay fixed to the viewport across text clears and scrolls. Dirty frames
+repaint the viewport and retransmit images, so avoid high-frequency updates.
+
 ### Cursor
 
 ```crystal
