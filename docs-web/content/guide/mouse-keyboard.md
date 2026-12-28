@@ -23,6 +23,8 @@ termisu.enhanced_keyboard?
 ```
 
 Enhanced keyboard mode helps disambiguate key combos (for example `Tab` vs `Ctrl+I`).
+Keypad keys are reported as their main-keyboard equivalents, so keypad Enter is
+still `Enter`.
 
 ## Reading raw input
 

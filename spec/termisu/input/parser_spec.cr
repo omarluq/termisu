@@ -1448,6 +1448,64 @@ describe Termisu::Input::Parser do
     end
   end
 
+  describe "Kitty keypad codepoints" do
+    it "maps keypad navigation keys to the main keys without a char" do
+      {
+        57417 => Termisu::Input::Key::Left,
+        57418 => Termisu::Input::Key::Right,
+        57419 => Termisu::Input::Key::Up,
+        57420 => Termisu::Input::Key::Down,
+        57421 => Termisu::Input::Key::PageUp,
+        57422 => Termisu::Input::Key::PageDown,
+        57423 => Termisu::Input::Key::Home,
+        57424 => Termisu::Input::Key::End,
+        57425 => Termisu::Input::Key::Insert,
+        57426 => Termisu::Input::Key::Delete,
+      }.each do |codepoint, key|
+        event = parse_sequence("\e[#{codepoint}u".to_slice).as(Termisu::Event::Key)
+        event.key.should eq(key)
+        event.modifiers.none?.should be_true
+        event.char.should be_nil
+      end
+    end
+
+    it "reports keypad Enter like the main Enter key" do
+      ["\e[57414u", "\e[13u"].each do |sequence|
+        event = parse_sequence(sequence.to_slice).as(Termisu::Event::Key)
+        event.key.should eq(Termisu::Input::Key::Enter)
+        event.char.should eq('\r')
+      end
+    end
+
+    it "maps modified keypad digits and operators to their characters" do
+      "0123456789./*-+".each_char.with_index do |char, index|
+        event = parse_sequence("\e[#{57399 + index};5u".to_slice).as(Termisu::Event::Key)
+        event.key.should eq(Termisu::Input::Key.from_char(char))
+        event.ctrl?.should be_true
+        event.char.should eq(char)
+      end
+
+      {57415 => '=', 57416 => ','}.each do |codepoint, char|
+        event = parse_sequence("\e[#{codepoint};5u".to_slice).as(Termisu::Event::Key)
+        event.key.should eq(Termisu::Input::Key.from_char(char))
+        event.char.should eq(char)
+      end
+    end
+
+    it "prefers the associated text over the keypad key's own char" do
+      # A keypad decimal key on a layout where it types ','.
+      event = parse_sequence("\e[57409;1;44u".to_slice).as(Termisu::Event::Key)
+      event.key.should eq(Termisu::Input::Key::Period)
+      event.char.should eq(',')
+    end
+
+    it "keeps a plain digit typed right after the same keypad digit under Ctrl" do
+      events = parse_events("\e[57404;5u5".to_slice, 2)
+      events[0].as(Termisu::Event::Key).ctrl?.should be_true
+      events[1].as(Termisu::Event::Key).char.should eq('5')
+    end
+  end
+
   describe "Kitty CSI-u text field parsing" do
     it "keeps all codepoints of a multi-codepoint text field (no ':' truncation)" do
       # CSI 0;1;4352:4449 u -> pure-text (preedit) event carrying two Hangul jamo.
