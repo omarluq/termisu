@@ -690,12 +690,16 @@ class Termisu::Input::Parser
     return Event::Key.new(Key::Unknown, modifiers) unless valid_codepoint?(codepoint)
 
     # Prefer the first valid associated-text codepoint for the inserted char.
-    c = first_text_codepoint(params, text_start, text_end) || kitty_codepoint_char(codepoint)
-    @protocol_active = true if producing_text?(c)
+    primary = codepoint.unsafe_chr
+    text = first_text_codepoint(params, text_start, text_end)
 
-    key = codepoint_to_key(codepoint.unsafe_chr)
-    @dup_guard = c if echoable_text?(c, modifiers)
-    Event::Key.new(key, modifiers, char: c)
+    # Guard on the reported codepoint, not a keypad key's substituted char: a '5'
+    # inferred from KP_5 has no echo, so it must not swallow the next typed '5'.
+    echo = text || primary
+    @protocol_active = true if producing_text?(echo)
+    @dup_guard = echo if echoable_text?(echo, modifiers)
+
+    Event::Key.new(codepoint_to_key(primary), modifiers, char: text || kitty_codepoint_char(codepoint))
   end
 
   # Whether `c` is a text-producing printable char (printable and not a control
