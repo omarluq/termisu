@@ -690,11 +690,10 @@ class Termisu::Input::Parser
     return Event::Key.new(Key::Unknown, modifiers) unless valid_codepoint?(codepoint)
 
     # Prefer the first valid associated-text codepoint for the inserted char.
-    primary = codepoint.unsafe_chr
-    c = first_text_codepoint(params, text_start, text_end) || primary
+    c = first_text_codepoint(params, text_start, text_end) || kitty_codepoint_char(codepoint)
     @protocol_active = true if producing_text?(c)
 
-    key = codepoint_to_key(primary)
+    key = codepoint_to_key(codepoint.unsafe_chr)
     @dup_guard = c if echoable_text?(c, modifiers)
     Event::Key.new(key, modifiers, char: c)
   end
@@ -840,8 +839,54 @@ class Termisu::Input::Parser
     57387 => Key::F24,
   }
 
+  # Kitty protocol keypad codepoints, mapped to the equivalent main keys.
+  #
+  # The disambiguate flag makes terminals report non-text keypad keys with these
+  # codepoints. Without it they send the main key's encoding, so mapping them back
+  # keeps the keypad working the same in both modes. KP_BEGIN (57427) is left out
+  # because it has no main-key equivalent.
+  KITTY_KEYPAD_CODEPOINTS = {
+    57399 => Key::Num0,
+    57400 => Key::Num1,
+    57401 => Key::Num2,
+    57402 => Key::Num3,
+    57403 => Key::Num4,
+    57404 => Key::Num5,
+    57405 => Key::Num6,
+    57406 => Key::Num7,
+    57407 => Key::Num8,
+    57408 => Key::Num9,
+    57409 => Key::Period,
+    57410 => Key::Slash,
+    57411 => Key::Asterisk,
+    57412 => Key::Minus,
+    57413 => Key::Plus,
+    57414 => Key::Enter,
+    57415 => Key::Equals,
+    57416 => Key::Comma,
+    57417 => Key::Left,
+    57418 => Key::Right,
+    57419 => Key::Up,
+    57420 => Key::Down,
+    57421 => Key::PageUp,
+    57422 => Key::PageDown,
+    57423 => Key::Home,
+    57424 => Key::End,
+    57425 => Key::Insert,
+    57426 => Key::Delete,
+  }
+
   private def codepoint_to_key(char : Char) : Key
-    KITTY_CODEPOINTS[char.ord]? || Key.from_char(char)
+    KITTY_CODEPOINTS[char.ord]? || KITTY_KEYPAD_CODEPOINTS[char.ord]? || Key.from_char(char)
+  end
+
+  # Char for a Kitty key reported without associated text. Keypad codepoints are
+  # private-use scalars, so they take the equivalent key's char: '\r' for Enter,
+  # like the main Enter key, and none for navigation keys.
+  private def kitty_codepoint_char(codepoint : Int32) : Char?
+    key = KITTY_KEYPAD_CODEPOINTS[codepoint]?
+    return codepoint.unsafe_chr unless key
+    key.enter? ? '\r' : key.to_char
   end
 
   # Parses modifier code from CSI params: "1;2" means modifier code 2.
