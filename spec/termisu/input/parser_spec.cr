@@ -1499,10 +1499,20 @@ describe Termisu::Input::Parser do
       event.char.should eq(',')
     end
 
-    it "keeps a plain digit typed right after the same keypad digit under Ctrl" do
-      events = parse_events("\e[57404;5u5".to_slice, 2)
-      events[0].as(Termisu::Event::Key).ctrl?.should be_true
-      events[1].as(Termisu::Event::Key).char.should eq('5')
+    it "keeps a plain digit typed right after the same keypad digit without text" do
+      # No modifier, Shift, Ctrl, and NumLock (which Modifier does not track).
+      ["\e[57404u", "\e[57404;2u", "\e[57404;5u", "\e[57404;129u"].each do |sequence|
+        events = parse_events("#{sequence}5".to_slice, 2)
+        events[0].as(Termisu::Event::Key).char.should eq('5')
+        events[1].as(Termisu::Event::Key).char.should eq('5')
+      end
+    end
+
+    it "still drops the raw echo of a keypad digit reported with text" do
+      events = parse_events("\e[57404;1;53u56".to_slice, 3)
+      events[0].as(Termisu::Event::Key).char.should eq('5')
+      events[1].as(Termisu::Event::Key).char.should be_nil
+      events[2].as(Termisu::Event::Key).char.should eq('6')
     end
   end
 
